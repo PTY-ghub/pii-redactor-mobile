@@ -1,0 +1,30 @@
+THIRD-PARTY SOFTWARE AND MODEL NOTICES
+========================================
+
+pii-redactor-mobile incorporates or bundles the following third-party open-source
+components and pre-trained inference models:
+
+1. Flutter SDK & Engine
+   - License: BSD-3-Clause
+   - Source: https://github.com/flutter/flutter
+
+2. ONNX Runtime Android (com.microsoft.onnxruntime:onnxruntime-android)
+   - License: MIT
+   - Source: https://github.com/microsoft/onnxruntime
+
+3. zxing-cpp Android (io.github.zxing-cpp:android)
+   - License: Apache-2.0
+   - Source: https://github.com/zxing-cpp/zxing-cpp
+
+4. AndroidX ExifInterface (androidx.exifinterface:exifinterface)
+   - License: Apache-2.0
+   - Source: https://developer.android.com/jetpack/androidx/releases/exifinterface
+
+5. PP-OCRv4 Models (ch_PP-OCRv4_det_infer.onnx, ch_PP-OCRv4_rec_infer.onnx,
+   ch_ppocr_mobile_v2.0_cls_infer.onnx, ppocr_keys_v1.txt)
+   - License: Apache-2.0
+   - Source: https://github.com/PaddlePaddle/PaddleOCR
+
+6. YuNet Face Detection Model (face_detection_yunet_2023mar.onnx)
+   - License: MIT
+   - Source: https://github.com/opencv/opencv_zoo/tree/main/models/face_detection_yunet

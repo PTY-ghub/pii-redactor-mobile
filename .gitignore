@@ -1,0 +1,73 @@
+# Signing keys & local secrets (NEVER commit)
+*.jks
+*.keystore
+*.p12
+*.pem
+key.properties
+android/key.properties
+android/app/upload-keystore.jks
+
+# Privacy samples & runtime outputs (NEVER commit)
+samples/
+tmp/
+logs/
+*.piivault
+vault.enc
+
+# Offline ONNX model binaries (fetched via scripts/fetch_models.py, not tracked in Git)
+assets/models/*.onnx
+assets/models/ppocr_keys_v1.txt
+assets/models/*.zip
+
+# Flutter / Dart
+.dart_tool/
+.flutter-plugins
+.flutter-plugins-dependencies
+.packages
+.pub-cache/
+.pub/
+build/
+coverage/
+doc/api/
+
+# Android / Gradle
+android/.gradle/
+android/local.properties
+android/captures/
+android/app/debug/
+android/app/profile/
+android/app/release/
+*.apk
+*.aab
+*.ap_
+*.dex
+*.class
+
+# iOS / macOS (Phase 2)
+ios/Flutter/.last_build_id
+ios/Flutter/ephemeral/
+ios/Flutter/Generated.xcconfig
+ios/Flutter/flutter_export_environment.sh
+ios/Runner.xcodeproj/
+ios/Runner.xcworkspace/
+ios/Pods/
+ios/.symlinks/
+macos/Flutter/ephemeral/
+*.ipa
+*.dSYM.zip
+*.mobileprovision
+
+# Temporary EGM drafts & review reports (NEVER commit)
+/design_draft.md
+/*_report.md
+
+# IDE & OS
+.idea/
+.vscode/
+*.iml
+*.ipr
+*.iws
+.DS_Store
+Thumbs.db
+__pycache__/
+*.py[cod]

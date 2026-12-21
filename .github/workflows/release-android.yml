@@ -1,0 +1,84 @@
+name: Release Android APK (arm64-v8a)
+
+on:
+  push:
+    tags:
+      - 'v*'
+  workflow_dispatch:
+
+jobs:
+  build-and-verify:
+    runs-on: ubuntu-latest
+    env:
+      CI: 'true'
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Setup Flutter 3.50.3
+        uses: subosito/flutter-action@v2
+        with:
+          flutter-version: '3.50.3'
+          channel: 'stable'
+          cache: true
+
+      - name: Fetch and verify 5 offline models
+        run: python3 scripts/fetch_models.py
+
+      - name: Install pub dependencies & regenerate Pigeon
+        run: |
+          flutter pub get
+          dart run pigeon --input pigeons/native_bridge.dart
+
+      - name: Format & Static Analysis
+        run: |
+          dart format --output=none --set-exit-if-changed lib test
+          flutter analyze --fatal-infos --fatal-warnings
+
+      - name: Tier A Unit & Widget Tests + Core Coverage Gate (>= 85%)
+        run: |
+          flutter test --coverage
+          python3 scripts/check_lcov_threshold.py coverage/lcov.info --include lib/core/ --min-line-rate 0.85
+
+      - name: Decode Release Keystore
+        if: env.ANDROID_KEYSTORE_B64 != ''
+        env:
+          ANDROID_KEYSTORE_B64: ${{ secrets.ANDROID_KEYSTORE_B64 }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+          ANDROID_STORE_PASSWORD: ${{ secrets.ANDROID_STORE_PASSWORD }}
+        run: |
+          echo "$ANDROID_KEYSTORE_B64" | base64 -d > android/app/upload-keystore.jks
+          cat <<EOF > android/key.properties
+          storePassword=$ANDROID_STORE_PASSWORD
+          keyPassword=$ANDROID_KEY_PASSWORD
+          keyAlias=$ANDROID_KEY_ALIAS
+          storeFile=upload-keystore.jks
+          EOF
+
+      - name: Build arm64-v8a Release APK
+        run: flutter build apk --release --target-platform android-arm64
+
+      - name: Run APK Hard Gates (Zero-Perm, allowBackup=false, 16KB ELF+ZIP, <= 65MB, SHA-256)
+        run: python3 scripts/verify_apk_gates.py build/app/outputs/flutter-apk/app-release.apk
+
+      - name: Generate SHA256SUMS.txt
+        run: |
+          cd build/app/outputs/flutter-apk
+          sha256sum app-release.apk > SHA256SUMS.txt
+          cat SHA256SUMS.txt
+
+      - name: Upload Release Artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: pii-redactor-mobile-arm64-release
+          path: |
+            build/app/outputs/flutter-apk/app-release.apk
+            build/app/outputs/flutter-apk/SHA256SUMS.txt

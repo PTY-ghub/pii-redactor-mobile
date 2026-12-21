@@ -1,0 +1,1853 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>PII Redactor Mobile — v0.1 移动端界面风格与动效原型（3 方案）</title>
+<style>
+  /* ================= PAGE SHELL (Warm-Paper Editorial) ================= */
+  :root {
+    --page-bg: #F6F5F0;
+    --page-card: #FFFFFF;
+    --page-ink: #161816;
+    --page-ink-2: #4A4F4A;
+    --page-muted: #767C76;
+    --page-line: rgba(22, 24, 22, 0.10);
+    --page-accent: #D94E18;
+    --page-emerald: #127E51;
+    --font-sans: -apple-system, BlinkMacSystemFont, "Segoe UI Variable Text", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei UI", sans-serif;
+    --font-mono: ui-monospace, "Cascadia Code", "SFMono-Regular", Consolas, monospace;
+
+    /* Shared Motion Tokens (ui-ux-pro-max spring & exit-faster-than-enter) */
+    --ease-spring: cubic-bezier(0.22, 1, 0.36, 1);
+    --ease-bounce: cubic-bezier(0.34, 1.42, 0.64, 1);
+    --ease-exit: cubic-bezier(0.4, 0, 1, 1);
+    --dur-tap: 90ms;
+    --dur-exit: 130ms;
+    --dur-enter: 240ms;
+    --dur-page: 320ms;
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    font-family: var(--font-sans);
+    background: var(--page-bg);
+    color: var(--page-ink);
+    line-height: 1.5;
+    -webkit-font-smoothing: antialiased;
+    padding-bottom: 64px;
+  }
+
+  /* Header */
+  .page-header {
+    background: rgba(255, 255, 255, 0.92);
+    backdrop-filter: blur(12px);
+    -webkit-backdrop-filter: blur(12px);
+    border-bottom: 1px solid var(--page-line);
+    padding: 18px 28px;
+    position: sticky;
+    top: 0;
+    z-index: 50;
+  }
+  .header-inner {
+    max-width: 1360px;
+    margin: 0 auto;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+  }
+  .title-group {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+  }
+  .brand-mark {
+    width: 36px;
+    height: 36px;
+    border-radius: 9px;
+    flex-shrink: 0;
+    transition: transform var(--dur-enter) var(--ease-bounce);
+  }
+  .brand-mark:hover { transform: scale(1.06) rotate(-2deg); }
+  .title-group h1 {
+    font-size: 18px;
+    font-weight: 700;
+    letter-spacing: -0.01em;
+  }
+  .title-group .meta {
+    font-size: 12px;
+    color: var(--page-muted);
+    margin-top: 2px;
+  }
+
+  /* Controls */
+  .control-bar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 10px;
+  }
+  .seg-group {
+    display: inline-flex;
+    background: #ECEAE2;
+    padding: 3px;
+    border-radius: 10px;
+    border: 1px solid var(--page-line);
+  }
+  .seg-btn {
+    border: none;
+    background: transparent;
+    color: var(--page-ink-2);
+    font-family: inherit;
+    font-size: 13px;
+    font-weight: 600;
+    padding: 7px 14px;
+    border-radius: 8px;
+    cursor: pointer;
+    transition: background var(--dur-enter) var(--ease-spring), color var(--dur-enter) var(--ease-spring), transform var(--dur-tap) ease, box-shadow var(--dur-enter) var(--ease-spring);
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+  }
+  .seg-btn:active { transform: scale(0.96); }
+  .seg-btn.active {
+    background: #FFFFFF;
+    color: var(--page-ink);
+    box-shadow: 0 1px 4px rgba(0,0,0,0.09);
+  }
+  .replay-all-btn {
+    border: 1px solid rgba(217, 78, 24, 0.28);
+    background: rgba(217, 78, 24, 0.08);
+    color: #C2410C;
+    font-family: inherit;
+    font-size: 12.5px;
+    font-weight: 700;
+    padding: 7px 13px;
+    border-radius: 9px;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    transition: background 150ms ease, transform var(--dur-tap) ease;
+  }
+  .replay-all-btn:hover { background: rgba(217, 78, 24, 0.14); }
+  .replay-all-btn:active { transform: scale(0.95); }
+
+  .rec-tag {
+    font-size: 10px;
+    font-weight: 700;
+    padding: 1px 5px;
+    border-radius: 4px;
+    background: rgba(217, 78, 24, 0.12);
+    color: #C2410C;
+  }
+
+  /* Main Container */
+  .container {
+    max-width: 1360px;
+    margin: 24px auto 0;
+    padding: 0 24px;
+  }
+
+  /* Recommendation Strip */
+  .verdict-card {
+    background: var(--page-card);
+    border: 1px solid var(--page-line);
+    border-left: 4px solid var(--page-accent);
+    border-radius: 12px;
+    padding: 15px 20px;
+    margin-bottom: 22px;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 14px;
+  }
+  .verdict-text {
+    font-size: 13.5px;
+    color: var(--page-ink);
+    max-width: 820px;
+  }
+  .verdict-text strong { font-weight: 700; }
+  .interactive-hint {
+    font-size: 12px;
+    color: var(--page-emerald);
+    background: #E5F3EC;
+    padding: 6px 12px;
+    border-radius: 8px;
+    font-weight: 600;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+  }
+
+  /* ================= VIEW MODES ================= */
+  .compare-grid {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(340px, 1fr));
+    gap: 28px;
+    align-items: start;
+  }
+  @media (max-width: 1180px) {
+    .compare-grid { grid-template-columns: repeat(2, minmax(330px, 1fr)); }
+  }
+  @media (max-width: 780px) {
+    .compare-grid { grid-template-columns: 1fr; }
+  }
+
+  .single-grid {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(290px, 1fr));
+    gap: 20px;
+    align-items: start;
+  }
+  @media (max-width: 1280px) {
+    .single-grid { grid-template-columns: repeat(2, minmax(320px, 1fr)); }
+  }
+  @media (max-width: 700px) {
+    .single-grid { grid-template-columns: 1fr; }
+  }
+
+  .scheme-col {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 14px;
+    animation: colFadeIn var(--dur-page) var(--ease-spring) both;
+  }
+  .scheme-col:nth-child(2) { animation-delay: 50ms; }
+  .scheme-col:nth-child(3) { animation-delay: 100ms; }
+  .scheme-col:nth-child(4) { animation-delay: 150ms; }
+
+  @keyframes colFadeIn {
+    from { opacity: 0; transform: translateY(10px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+
+  .scheme-header {
+    width: 100%;
+    max-width: 364px;
+    background: var(--page-card);
+    border: 1px solid var(--page-line);
+    border-radius: 12px;
+    padding: 14px 16px;
+  }
+  .scheme-header.recommended {
+    border-color: rgba(217, 78, 24, 0.35);
+    box-shadow: 0 2px 10px rgba(217, 78, 24, 0.06);
+  }
+  .scheme-top {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    margin-bottom: 6px;
+  }
+  .scheme-name { font-size: 15px; font-weight: 700; }
+  .scheme-desc { font-size: 12.5px; color: var(--page-ink-2); line-height: 1.45; }
+  .swatch-row { display: flex; align-items: center; gap: 6px; margin-top: 10px; }
+  .swatch { width: 18px; height: 18px; border-radius: 5px; border: 1px solid rgba(0,0,0,0.12); }
+  .swatch-label { font-size: 11px; font-family: var(--font-mono); color: var(--page-muted); margin-left: 4px; }
+
+  .screen-tabs-row {
+    display: flex;
+    justify-content: center;
+    margin-bottom: 18px;
+  }
+
+  /* ================= PHONE MOCKUP ================= */
+  .phone-frame {
+    width: 100%;
+    max-width: 364px;
+    height: 744px;
+    border-radius: 40px;
+    background: #1C1E1F;
+    padding: 10px;
+    box-shadow: 0 22px 48px rgba(18, 20, 22, 0.16), 0 2px 6px rgba(18, 20, 22, 0.08);
+    position: relative;
+  }
+  .phone-screen {
+    width: 100%;
+    height: 100%;
+    border-radius: 31px;
+    overflow: hidden;
+    display: flex;
+    flex-direction: column;
+    position: relative;
+    background: var(--app-bg);
+    color: var(--app-ink);
+    transition: background 220ms var(--ease-spring), color 220ms var(--ease-spring);
+    user-select: none;
+  }
+
+  /* ================= 3 MOBILE DESIGN SYSTEM THEMES ================= */
+  .theme-a {
+    --app-bg: #F4F3EE;
+    --app-surface: #FFFFFF;
+    --app-well: #ECEAE2;
+    --app-canvas-bg: #E6E4DC;
+    --app-ink: #161816;
+    --app-ink-2: #3D423D;
+    --app-muted: #6A706A;
+    --app-line: rgba(22, 24, 22, 0.10);
+    --app-line-strong: rgba(22, 24, 22, 0.18);
+    --app-accent: #D94E18;
+    --app-accent-fg: #FFFFFF;
+    --app-accent-soft: rgba(217, 78, 24, 0.13);
+    --app-safe: #127E51;
+    --app-safe-bg: #E5F3EC;
+    --app-amber-bg: #FBF0DC;
+    --app-amber-ink: #8C5000;
+    --app-amber-line: #E5BD7B;
+    --app-radius: 14px;
+    --app-btn-radius: 12px;
+    --app-pill-radius: 10px;
+    --app-shadow: 0 1px 2px rgba(22, 24, 22, 0.04);
+    --app-bar-bg: #F4F3EE;
+  }
+
+  .theme-b {
+    --app-bg: #0E1012;
+    --app-surface: #181B1F;
+    --app-well: #22262C;
+    --app-canvas-bg: #090A0C;
+    --app-ink: #F3F4F6;
+    --app-ink-2: #C8CDD5;
+    --app-muted: #8B93A0;
+    --app-line: rgba(255, 255, 255, 0.09);
+    --app-line-strong: rgba(255, 255, 255, 0.18);
+    --app-accent: #F26522;
+    --app-accent-fg: #FFFFFF;
+    --app-accent-soft: rgba(242, 101, 34, 0.22);
+    --app-safe: #34D399;
+    --app-safe-bg: rgba(16, 185, 129, 0.15);
+    --app-amber-bg: rgba(245, 158, 11, 0.16);
+    --app-amber-ink: #FCD34D;
+    --app-amber-line: rgba(245, 158, 11, 0.45);
+    --app-radius: 16px;
+    --app-btn-radius: 12px;
+    --app-pill-radius: 10px;
+    --app-shadow: 0 2px 8px rgba(0, 0, 0, 0.35);
+    --app-bar-bg: #14171A;
+  }
+
+  .theme-c {
+    --app-bg: #F6F8FC;
+    --app-surface: #FFFFFF;
+    --app-well: #E9EEF6;
+    --app-canvas-bg: #E2E8F0;
+    --app-ink: #111827;
+    --app-ink-2: #374151;
+    --app-muted: #64748B;
+    --app-line: rgba(17, 24, 39, 0.08);
+    --app-line-strong: rgba(17, 24, 39, 0.15);
+    --app-accent: #1D4ED8;
+    --app-accent-fg: #FFFFFF;
+    --app-accent-soft: rgba(29, 78, 216, 0.12);
+    --app-safe: #0F766E;
+    --app-safe-bg: #CCFBF1;
+    --app-amber-bg: #FEF3C7;
+    --app-amber-ink: #92400E;
+    --app-amber-line: #F59E0B;
+    --app-radius: 20px;
+    --app-btn-radius: 999px;
+    --app-pill-radius: 999px;
+    --app-shadow: 0 1px 3px rgba(15, 23, 42, 0.05);
+    --app-bar-bg: #FFFFFF;
+  }
+
+  /* Android 15 Status Bar & Gesture Bar */
+  .status-bar {
+    height: 30px;
+    padding: 0 20px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    font-size: 11px;
+    font-weight: 600;
+    color: var(--app-ink-2);
+    background: var(--app-bar-bg);
+    flex-shrink: 0;
+  }
+  .status-icons { display: flex; align-items: center; gap: 5px; }
+  .camera-dot { width: 10px; height: 10px; border-radius: 50%; background: #0A0A0A; }
+  .gesture-bar {
+    height: 18px;
+    background: var(--app-bar-bg);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+  }
+  .gesture-pill { width: 108px; height: 4px; border-radius: 99px; background: var(--app-muted); opacity: 0.45; }
+
+  /* App Top Bar */
+  .app-topbar {
+    height: 48px;
+    padding: 0 12px;
+    background: var(--app-bar-bg);
+    border-bottom: 1px solid var(--app-line);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    flex-shrink: 0;
+  }
+  .topbar-left { display: flex; align-items: center; gap: 6px; min-width: 0; }
+  .topbar-title { font-size: 15px; font-weight: 700; letter-spacing: -0.01em; white-space: nowrap; }
+
+  /* Tactile Press + Ripple Utility */
+  .tactile {
+    position: relative;
+    overflow: hidden;
+    transition: transform var(--dur-tap) var(--ease-spring), background 140ms ease, border-color 140ms ease, opacity 120ms ease;
+  }
+  .tactile:active { transform: scale(0.95); }
+  .ripple-wave {
+    position: absolute;
+    border-radius: 50%;
+    background: currentColor;
+    opacity: 0.22;
+    transform: scale(0);
+    animation: rippleExpand 420ms var(--ease-spring) forwards;
+    pointer-events: none;
+  }
+  @keyframes rippleExpand {
+    to { transform: scale(2.8); opacity: 0; }
+  }
+
+  .icon-btn {
+    width: 36px;
+    height: 36px;
+    border-radius: var(--app-pill-radius);
+    border: 1px solid transparent;
+    background: transparent;
+    color: var(--app-ink);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    flex-shrink: 0;
+  }
+  .icon-btn:hover { background: var(--app-well); }
+
+  /* App Body with Staggered Entrance */
+  .app-body {
+    flex: 1;
+    overflow-y: auto;
+    padding: 14px;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+  }
+  .app-body > * {
+    animation: cardSlideUp var(--dur-page) var(--ease-spring) both;
+  }
+  .app-body > *:nth-child(1) { animation-delay: 20ms; }
+  .app-body > *:nth-child(2) { animation-delay: 70ms; }
+  .app-body > *:nth-child(3) { animation-delay: 120ms; }
+  .app-body > *:nth-child(4) { animation-delay: 170ms; }
+  @keyframes cardSlideUp {
+    from { opacity: 0; transform: translateY(10px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+
+  /* Trust Pill */
+  .trust-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    background: var(--app-safe-bg);
+    color: var(--app-safe);
+    font-size: 11.5px;
+    font-weight: 600;
+    padding: 5px 10px;
+    border-radius: 999px;
+    align-self: flex-start;
+  }
+  .live-dot {
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    background: currentColor;
+    animation: safePulse 2.4s ease-in-out infinite;
+  }
+  @keyframes safePulse {
+    0%, 100% { opacity: 1; transform: scale(1); }
+    50% { opacity: 0.45; transform: scale(0.8); }
+  }
+
+  /* Home Hero Action Card */
+  .hero-drop {
+    background: var(--app-surface);
+    border: 1px solid var(--app-line);
+    border-radius: var(--app-radius);
+    padding: 18px 16px;
+    box-shadow: var(--app-shadow);
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+  }
+  .hero-well {
+    background: var(--app-well);
+    border: 1.5px dashed var(--app-line-strong);
+    border-radius: calc(var(--app-radius) - 4px);
+    padding: 24px 14px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    text-align: center;
+    gap: 10px;
+    cursor: pointer;
+  }
+  .hero-well:hover { border-color: var(--app-accent); }
+  .hero-well-title { font-size: 15px; font-weight: 700; color: var(--app-ink); }
+  .hero-well-tags { display: flex; gap: 6px; flex-wrap: wrap; justify-content: center; }
+  .mini-chip {
+    font-size: 11px;
+    font-weight: 600;
+    color: var(--app-muted);
+    background: var(--app-surface);
+    border: 1px solid var(--app-line);
+    padding: 2px 8px;
+    border-radius: 6px;
+  }
+  .primary-btn {
+    width: 100%;
+    height: 48px;
+    border: none;
+    border-radius: var(--app-btn-radius);
+    background: var(--app-accent);
+    color: var(--app-accent-fg);
+    font-family: inherit;
+    font-size: 14px;
+    font-weight: 700;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    cursor: pointer;
+  }
+  .secondary-row { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .sec-card-btn {
+    background: var(--app-surface);
+    border: 1px solid var(--app-line);
+    border-radius: var(--app-radius);
+    padding: 14px 12px;
+    text-align: left;
+    color: var(--app-ink);
+    cursor: pointer;
+    box-shadow: var(--app-shadow);
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+  .sec-card-btn:hover { border-color: var(--app-accent); }
+  .sec-card-title { font-size: 13.5px; font-weight: 700; }
+  .sec-card-meta { font-size: 11.5px; color: var(--app-muted); }
+
+  .share-tip {
+    background: var(--app-surface);
+    border: 1px solid var(--app-line);
+    border-radius: var(--app-radius);
+    padding: 12px 14px;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+  }
+  .share-tip-icon {
+    width: 36px;
+    height: 36px;
+    border-radius: 10px;
+    background: var(--app-accent-soft);
+    color: var(--app-accent);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+  }
+  .share-tip-body { font-size: 12px; color: var(--app-ink-2); line-height: 1.4; }
+  .share-tip-body strong { color: var(--app-ink); }
+
+  /* ================= CANVAS SCREEN & SLIDING PILLS ================= */
+  .mode-strip {
+    padding: 7px 12px;
+    background: var(--app-bar-bg);
+    border-bottom: 1px solid var(--app-line);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 6px;
+    flex-shrink: 0;
+  }
+
+  /* Sliding Segmented Control */
+  .slide-seg {
+    position: relative;
+    display: inline-grid;
+    background: var(--app-well);
+    padding: 2px;
+    border-radius: var(--app-pill-radius);
+  }
+  .slide-seg.cols-3 { grid-template-columns: repeat(3, 1fr); }
+  .slide-seg.cols-2 { grid-template-columns: repeat(2, 1fr); }
+  .slide-thumb {
+    position: absolute;
+    top: 2px;
+    bottom: 2px;
+    left: 2px;
+    border-radius: calc(var(--app-pill-radius) - 2px);
+    background: var(--app-surface);
+    box-shadow: 0 1px 3px rgba(0,0,0,0.10);
+    transition: transform 240ms var(--ease-spring);
+    z-index: 1;
+    pointer-events: none;
+  }
+  .slide-seg.accent-thumb .slide-thumb {
+    background: var(--app-accent);
+    box-shadow: 0 2px 6px rgba(0,0,0,0.16);
+  }
+  .slide-seg.cols-3 .slide-thumb { width: calc((100% - 4px) / 3); }
+  .slide-seg.cols-2 .slide-thumb { width: calc((100% - 4px) / 2); }
+
+  .slide-btn {
+    position: relative;
+    z-index: 2;
+    border: none;
+    background: transparent;
+    color: var(--app-muted);
+    font-family: inherit;
+    font-size: 11.5px;
+    font-weight: 700;
+    padding: 5px 10px;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 4px;
+    white-space: nowrap;
+    transition: color 180ms ease;
+  }
+  .slide-btn.active { color: var(--app-ink); }
+  .slide-seg.accent-thumb .slide-btn.active { color: var(--app-accent-fg); }
+
+  .replay-mini {
+    border: 1px solid var(--app-line-strong);
+    background: var(--app-surface);
+    color: var(--app-ink-2);
+    font-family: inherit;
+    font-size: 10.5px;
+    font-weight: 700;
+    padding: 4px 8px;
+    border-radius: 7px;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+  }
+  .replay-mini:hover { border-color: var(--app-accent); color: var(--app-accent); }
+
+  /* Amber Risk Banner */
+  .risk-banner {
+    background: var(--app-amber-bg);
+    color: var(--app-amber-ink);
+    border-bottom: 1px solid var(--app-amber-line);
+    padding: 7px 12px;
+    font-size: 11.5px;
+    font-weight: 600;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    flex-shrink: 0;
+  }
+  .risk-jump {
+    border: 1px solid var(--app-amber-line);
+    background: transparent;
+    color: var(--app-amber-ink);
+    font-family: inherit;
+    font-size: 11px;
+    font-weight: 700;
+    padding: 3px 8px;
+    border-radius: 6px;
+    cursor: pointer;
+    white-space: nowrap;
+  }
+
+  /* Document Stage */
+  .canvas-stage {
+    flex: 1;
+    background: var(--app-canvas-bg);
+    position: relative;
+    overflow: hidden;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 14px;
+  }
+  .doc-paper {
+    width: 100%;
+    height: 100%;
+    background: #FFFFFF;
+    color: #1A1C1A;
+    border-radius: 6px;
+    box-shadow: 0 8px 24px rgba(0,0,0,0.16);
+    padding: 14px 14px 12px;
+    position: relative;
+    font-size: 11px;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    overflow: hidden;
+    transition: transform 360ms var(--ease-spring);
+  }
+  .doc-paper.brush-cursor { cursor: crosshair; }
+  .doc-paper.zoom-suspect { transform: scale(1.16) translateY(20px); }
+
+  /* Live AI Scan Sweep Beam */
+  .scan-beam {
+    position: absolute;
+    left: 0;
+    right: 0;
+    height: 52px;
+    top: -56px;
+    background: linear-gradient(180deg, transparent 0%, var(--app-accent-soft) 72%, var(--app-accent) 100%);
+    opacity: 0;
+    pointer-events: none;
+    z-index: 9;
+  }
+  .doc-paper.scanning .scan-beam {
+    animation: scanSweep 950ms cubic-bezier(0.35, 0, 0.25, 1) forwards;
+  }
+  @keyframes scanSweep {
+    0%   { opacity: 0.95; transform: translateY(0); }
+    85%  { opacity: 0.9;  transform: translateY(390px); }
+    100% { opacity: 0;    transform: translateY(430px); }
+  }
+
+  .doc-head { text-align: center; border-bottom: 1.5px solid #222; padding-bottom: 6px; }
+  .doc-head h4 { font-size: 13px; font-weight: 700; letter-spacing: 0.04em; color: #111; }
+  .doc-head span { font-size: 9.5px; color: #666; }
+
+  .doc-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 6px 8px; font-size: 10.5px; color: #222; }
+  .doc-field { display: flex; align-items: center; gap: 4px; position: relative; }
+  .doc-label { color: #666; white-space: nowrap; }
+  .doc-val { font-weight: 600; color: #111; position: relative; padding: 1px 4px; }
+
+  .doc-table { border-top: 1px solid #DDD; margin-top: 2px; padding-top: 6px; display: flex; flex-direction: column; gap: 5px; }
+  .doc-row { display: grid; grid-template-columns: 1.3fr 0.8fr 1fr; font-size: 10px; color: #333; align-items: center; }
+  .doc-row.hdr { font-weight: 700; color: #666; font-size: 9.5px; }
+  .doc-footer { margin-top: auto; display: flex; align-items: flex-end; justify-content: space-between; border-top: 1px dashed #DDD; padding-top: 8px; }
+  .fake-qr {
+    width: 44px;
+    height: 44px;
+    background:
+      repeating-linear-gradient(90deg, #111 0 4px, transparent 4px 8px),
+      repeating-linear-gradient(0deg, #111 0 4px, transparent 4px 8px);
+    border: 2px solid #111;
+    position: relative;
+  }
+
+  /* Interactive Mask Boxes with Spring Stamp Pop */
+  .mask-box {
+    position: absolute;
+    inset: -2px -3px;
+    background: rgba(18, 20, 22, 0.80);
+    border: 1.5px solid #111;
+    border-radius: 3px;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    transform-origin: center;
+    transition: opacity 160ms ease, transform 220ms var(--ease-bounce), border-color 140ms ease, background 160ms ease;
+    z-index: 4;
+  }
+  .mask-box.stamping {
+    animation: maskStamp 320ms var(--ease-bounce) both;
+  }
+  @keyframes maskStamp {
+    0%   { opacity: 0; transform: scale(1.22); }
+    100% { opacity: 1; transform: scale(1); }
+  }
+  .mask-box.hidden-pre-scan {
+    opacity: 0;
+    transform: scale(0.82);
+    pointer-events: none;
+  }
+  .mask-box .mask-tag {
+    font-size: 8.5px;
+    font-weight: 700;
+    color: #FFFFFF;
+    letter-spacing: 0.02em;
+    pointer-events: none;
+  }
+  .mask-box.selected {
+    border-color: var(--app-accent);
+    transform: scale(1.04);
+    box-shadow: 0 0 0 3px var(--app-accent-soft);
+    z-index: 6;
+  }
+  .mask-box.removed {
+    background: transparent;
+    border: 1px dashed rgba(100, 116, 139, 0.5);
+    transform: scale(0.98);
+  }
+  .mask-box.removed .mask-tag { display: none; }
+  .doc-paper.comparing .mask-box:not(.removed),
+  .doc-paper.comparing .manual-mask {
+    opacity: 0.08 !important;
+  }
+
+  /* User-drawn Manual Brush Masks */
+  .manual-mask {
+    position: absolute;
+    background: rgba(18, 20, 22, 0.84);
+    border: 1.5px solid var(--app-accent);
+    border-radius: 3px;
+    z-index: 5;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    color: #FFF;
+    font-size: 8.5px;
+    font-weight: 700;
+    animation: maskStamp 240ms var(--ease-bounce) both;
+    cursor: pointer;
+  }
+  .brush-preview {
+    position: absolute;
+    background: var(--app-accent-soft);
+    border: 1.5px dashed var(--app-accent);
+    border-radius: 3px;
+    pointer-events: none;
+    z-index: 8;
+  }
+
+  /* Suspect Amber Breathing Halo */
+  .suspect-halo {
+    position: absolute;
+    top: 48px;
+    left: 10px;
+    right: 10px;
+    height: 26px;
+    border: 1.5px dashed #D97706;
+    background: rgba(245, 158, 11, 0.10);
+    border-radius: 5px;
+    pointer-events: none;
+    z-index: 2;
+    animation: amberPulse 2.2s ease-in-out infinite;
+  }
+  @keyframes amberPulse {
+    0%, 100% { box-shadow: 0 0 0 0 rgba(245, 158, 11, 0.30); opacity: 0.95; }
+    50%      { box-shadow: 0 0 0 5px rgba(245, 158, 11, 0); opacity: 0.55; }
+  }
+
+  /* Floating Mask Action Popover (Spring Enter / Fast Exit) */
+  .mask-popover {
+    position: absolute;
+    bottom: 12px;
+    left: 50%;
+    background: #181A1C;
+    color: #FFFFFF;
+    border-radius: 11px;
+    padding: 5px 6px;
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    box-shadow: 0 10px 26px rgba(0,0,0,0.32);
+    z-index: 12;
+    white-space: nowrap;
+    opacity: 0;
+    pointer-events: none;
+    transform: translateX(-50%) translateY(10px) scale(0.92);
+    transition: opacity var(--dur-exit) var(--ease-exit), transform var(--dur-exit) var(--ease-exit);
+  }
+  .mask-popover.open {
+    opacity: 1;
+    pointer-events: auto;
+    transform: translateX(-50%) translateY(0) scale(1);
+    transition: opacity var(--dur-enter) var(--ease-spring), transform var(--dur-enter) var(--ease-bounce);
+  }
+  .pop-btn {
+    border: none;
+    background: transparent;
+    color: #FFFFFF;
+    font-family: inherit;
+    font-size: 11.5px;
+    font-weight: 600;
+    padding: 6px 10px;
+    border-radius: 7px;
+    cursor: pointer;
+  }
+  .pop-btn:hover { background: rgba(255,255,255,0.14); }
+  .pop-btn.danger { color: #FCA5A5; }
+  .pop-sep { width: 1px; height: 14px; background: rgba(255,255,255,0.18); }
+
+  /* Canvas Tool & Export Dock */
+  .canvas-tools {
+    background: var(--app-bar-bg);
+    border-top: 1px solid var(--app-line);
+    padding: 8px 12px 6px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 6px;
+    flex-shrink: 0;
+  }
+  .export-dock {
+    background: var(--app-bar-bg);
+    padding: 6px 12px 8px;
+    display: grid;
+    grid-template-columns: 1.35fr 1fr 0.9fr;
+    gap: 8px;
+    flex-shrink: 0;
+  }
+  .dock-btn {
+    height: 44px;
+    border-radius: var(--app-btn-radius);
+    border: 1px solid var(--app-line-strong);
+    background: var(--app-surface);
+    color: var(--app-ink);
+    font-family: inherit;
+    font-size: 12.5px;
+    font-weight: 700;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 5px;
+    cursor: pointer;
+  }
+  .dock-btn.primary {
+    background: var(--app-accent);
+    color: var(--app-accent-fg);
+    border-color: transparent;
+  }
+
+  /* ================= VAULT & SETTINGS SCREENS ================= */
+  .vault-input-box {
+    background: var(--app-surface);
+    border: 1px solid var(--app-line);
+    border-radius: var(--app-radius);
+    padding: 10px 12px;
+    display: flex;
+    gap: 8px;
+    align-items: center;
+  }
+  .vault-input-fake { flex: 1; font-size: 12.5px; color: var(--app-muted); }
+  .add-pill {
+    border: none;
+    background: var(--app-accent);
+    color: var(--app-accent-fg);
+    font-family: inherit;
+    font-size: 12px;
+    font-weight: 700;
+    padding: 6px 12px;
+    border-radius: var(--app-pill-radius);
+    cursor: pointer;
+  }
+  .word-list, .setting-group {
+    background: var(--app-surface);
+    border: 1px solid var(--app-line);
+    border-radius: var(--app-radius);
+    overflow: hidden;
+  }
+  .word-row, .setting-row {
+    padding: 12px 14px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    border-bottom: 1px solid var(--app-line);
+  }
+  .word-row:last-child, .setting-row:last-child { border-bottom: none; }
+  .word-text {
+    font-size: 13px;
+    font-weight: 600;
+    transition: opacity 160ms ease, filter 200ms ease;
+  }
+  .word-mono { font-family: var(--font-mono); letter-spacing: 0.04em; }
+  .setting-title { font-size: 13px; font-weight: 700; }
+  .setting-sub { font-size: 11.5px; color: var(--app-muted); margin-top: 2px; }
+  .setting-action {
+    border: 1px solid var(--app-line-strong);
+    background: var(--app-well);
+    color: var(--app-ink);
+    font-family: inherit;
+    font-size: 11.5px;
+    font-weight: 700;
+    padding: 6px 10px;
+    border-radius: 8px;
+    cursor: pointer;
+    white-space: nowrap;
+  }
+
+  /* Spring Toast inside Phone */
+  .phone-toast {
+    position: absolute;
+    top: 84px;
+    left: 50%;
+    transform: translateX(-50%) translateY(-10px) scale(0.92);
+    background: rgba(18, 20, 22, 0.93);
+    color: #FFFFFF;
+    font-size: 11.5px;
+    font-weight: 600;
+    padding: 7px 14px;
+    border-radius: 999px;
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity var(--dur-exit) var(--ease-exit), transform var(--dur-exit) var(--ease-exit);
+    z-index: 30;
+    white-space: nowrap;
+    box-shadow: 0 6px 18px rgba(0,0,0,0.22);
+  }
+  .phone-toast.show {
+    opacity: 1;
+    transform: translateX(-50%) translateY(0) scale(1);
+    transition: opacity var(--dur-enter) var(--ease-spring), transform var(--dur-enter) var(--ease-bounce);
+  }
+
+  .screen-caption { font-size: 13px; font-weight: 700; color: var(--page-ink-2); text-align: center; }
+
+  /* ================= SPEC TABLE ================= */
+  .spec-section {
+    margin-top: 36px;
+    background: var(--page-card);
+    border: 1px solid var(--page-line);
+    border-radius: 14px;
+    padding: 22px 24px;
+  }
+  .spec-section h2 { font-size: 16px; font-weight: 700; margin-bottom: 14px; }
+  table.spec-table { width: 100%; border-collapse: collapse; font-size: 13px; }
+  .spec-table th, .spec-table td { text-align: left; padding: 10px 12px; border-bottom: 1px solid var(--page-line); vertical-align: top; }
+  .spec-table th { font-size: 12px; color: var(--page-muted); font-weight: 700; background: #FAF9F6; }
+  .spec-table tr.rec-row td { background: rgba(217, 78, 24, 0.04); }
+  .code-pill { font-family: var(--font-mono); font-size: 11.5px; background: #F1EFE9; padding: 1px 5px; border-radius: 4px; }
+
+  /* Accessibility: Respect Reduced Motion */
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after {
+      animation-duration: 0.01ms !important;
+      animation-iteration-count: 1 !important;
+      transition-duration: 0.01ms !important;
+    }
+  }
+</style>
+</head>
+<body>
+
+<header class="page-header">
+  <div class="header-inner">
+    <div class="title-group">
+      <svg class="brand-mark" viewBox="0 0 64 64" aria-hidden="true">
+        <rect x="2" y="2" width="60" height="60" rx="14" fill="#161816"/>
+        <path d="M18 16H37C44.5 16 49 20.4 49 27.2C49 34 44.5 38.4 37 38.4H26V48H18V16ZM26 23V31.4H36.2C39.4 31.4 41.2 29.8 41.2 27.2C41.2 24.6 39.4 23 36.2 23H26Z" fill="#F4F3EE"/>
+        <rect x="31" y="39" width="18" height="9" rx="2.5" fill="#D94E18"/>
+      </svg>
+      <div>
+        <h1>PII Redactor Mobile — v0.1 风格与动效原型</h1>
+        <div class="meta">3 套视觉方案 · 实时光带扫描盖章 · 弹簧滑块与涟漪反馈 · 支持画笔手绘补涂</div>
+      </div>
+    </div>
+
+    <div class="control-bar">
+      <button class="replay-all-btn" onclick="triggerAllScans()">
+        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/></svg>
+        重放脱敏扫描动效
+      </button>
+      <div class="seg-group" role="tablist" aria-label="视图模式">
+        <button class="seg-btn active" id="modeCompareBtn" onclick="setViewMode('compare')">3 方案并排对比</button>
+        <button class="seg-btn" id="modeSingleBtn" onclick="setViewMode('single')">单方案 4 页全览</button>
+      </div>
+      <div class="seg-group" id="singleThemePicker" style="display:none;" role="tablist" aria-label="选择单方案">
+        <button class="seg-btn active" data-t="a" onclick="setSingleTheme('a')">方案 A 暖矿石 <span class="rec-tag">推荐</span></button>
+        <button class="seg-btn" data-t="b" onclick="setSingleTheme('b')">方案 B 黑曜石暗房</button>
+        <button class="seg-btn" data-t="c" onclick="setSingleTheme('c')">方案 C 原生冷白</button>
+      </div>
+    </div>
+  </div>
+</header>
+
+<main class="container">
+  <section class="verdict-card">
+    <div class="verdict-text">
+      <strong>推荐拍板：方案 A（暖矿石瑞士极简）</strong>——与 Windows 桌面版 v1.2 一脉相承，暖纸浅底最贴合体检单/合同等白底文档；若偏好夜间暗光打码可选 <strong>方案 B（黑曜石暗房）</strong>；若希望无感融入 Android 15 原生系统可选 <strong>方案 C（原生冷白）</strong>。
+    </div>
+    <div class="interactive-hint">
+      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m12 19 7-7 3 3-7 7-3-3z"/><path d="m18 13-1.5-7.5L2 2l3.5 14.5L13 18l5-5z"/></svg>
+      试试切到「涂黑画笔」在体检单上直接拖拽补涂，或点「重放扫描」看盖章动效
+    </div>
+  </section>
+
+  <div class="screen-tabs-row" id="compareScreenBar">
+    <div class="seg-group" role="tablist" aria-label="切换对比页面">
+      <button class="seg-btn active" data-s="canvas" onclick="setCompareScreen('canvas')">脱敏画布（最核心）</button>
+      <button class="seg-btn" data-s="home" onclick="setCompareScreen('home')">首页（零权限入口）</button>
+      <button class="seg-btn" data-s="vault" onclick="setCompareScreen('vault')">加密词库</button>
+      <button class="seg-btn" data-s="settings" onclick="setCompareScreen('settings')">设置与权限核验</button>
+    </div>
+  </div>
+
+  <div id="stageRoot"></div>
+
+  <section class="spec-section">
+    <h2>3 套方案视觉 Token 与共享动效规范</h2>
+    <table class="spec-table">
+      <thead>
+        <tr>
+          <th style="width:18%;">方案</th>
+          <th style="width:24%;">核心色板（背景 / 卡片 / 主色 / 安全）</th>
+          <th style="width:18%;">圆角与按钮形态</th>
+          <th style="width:20%;">核心优势</th>
+          <th style="width:20%;">动效与触控规范（三方案共用）</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr class="rec-row">
+          <td><strong>方案 A · 暖矿石瑞士极简</strong> <span class="rec-tag">推荐</span></td>
+          <td><span class="code-pill">#F4F3EE</span> / <span class="code-pill">#FFFFFF</span> / <span class="code-pill">#D94E18</span> / <span class="code-pill">#127E51</span></td>
+          <td>卡片 <span class="code-pill">14dp</span> · 按钮 <span class="code-pill">12dp</span></td>
+          <td>与桌面 v1.2 亲姊妹统一；白底报告阅读最柔和；75% 碳黑遮罩层次极清晰</td>
+          <td rowspan="3" style="background:#FAF9F6;">
+            • <strong>扫描盖章</strong>：光带 950ms 扫过，遮罩交错弹簧盖章<br/>
+            • <strong>滑动胶囊</strong>：模式/画笔切换 240ms 弹簧滑移<br/>
+            • <strong>快出慢进</strong>：浮层入场 240ms、退出 130ms<br/>
+            • <strong>触控反馈</strong>：90ms 按压微缩 + 涟漪 + 48dp 热区<br/>
+            • <strong>无障碍</strong>：严格遵循系统 <span class="code-pill">reduced-motion</span>
+          </td>
+        </tr>
+        <tr>
+          <td><strong>方案 B · 黑曜石暗房工具</strong></td>
+          <td><span class="code-pill">#0E1012</span> / <span class="code-pill">#181B1F</span> / <span class="code-pill">#F26522</span> / <span class="code-pill">#34D399</span></td>
+          <td>卡片 <span class="code-pill">16dp</span> · 按钮 <span class="code-pill">12dp</span></td>
+          <td>深色画布四周隐身，白底照片边缘漏涂一目了然；夜间打码零刺眼</td>
+        </tr>
+        <tr>
+          <td><strong>方案 C · Android 原生冷白</strong></td>
+          <td><span class="code-pill">#F6F8FC</span> / <span class="code-pill">#FFFFFF</span> / <span class="code-pill">#1D4ED8</span> / <span class="code-pill">#0F766E</span></td>
+          <td>卡片 <span class="code-pill">20dp</span> · 按钮 <span class="code-pill">999dp</span></td>
+          <td>贴合 Android 15 原生系统设置，从分享菜单切入毫无第三方割裂感</td>
+        </tr>
+      </tbody>
+    </table>
+  </section>
+</main>
+
+<script>
+  const ICONS = {
+    shield: '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><path d="m9 12 2 2 4-4"/></svg>',
+    upload: '<svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="3"/><circle cx="9" cy="9" r="2"/><path d="m21 15-3.086-3.086a2 2 0 0 0-2.828 0L6 21"/></svg>',
+    plus: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>',
+    lock: '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>',
+    sliders: '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="4" y1="21" x2="4" y2="14"/><line x1="4" y1="10" x2="4" y2="3"/><line x1="12" y1="21" x2="12" y2="12"/><line x1="12" y1="8" x2="12" y2="3"/><line x1="20" y1="21" x2="20" y2="16"/><line x1="20" y1="12" x2="20" y2="3"/><line x1="2" y1="14" x2="6" y2="14"/><line x1="10" y1="8" x2="14" y2="8"/><line x1="18" y1="16" x2="22" y2="16"/></svg>',
+    share: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><line x1="8.59" y1="13.51" x2="15.42" y2="17.49"/><line x1="15.41" y1="6.51" x2="8.59" y2="10.49"/></svg>',
+    copy: '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>',
+    download: '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>',
+    back: '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg>',
+    undo: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 7v6h6"/><path d="M21 17a9 9 0 0 0-9-9 9 9 0 0 0-6 2.3L3 13"/></svg>',
+    eye: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3-7 10-7 10 7 10 7-3 7-10 7-10-7-10-7Z"/><circle cx="12" cy="12" r="3"/></svg>',
+    hand: '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 11V6a2 2 0 0 0-2-2a2 2 0 0 0-2 2"/><path d="M14 10V4a2 2 0 0 0-2-2a2 2 0 0 0-2 2v2"/><path d="M10 10.5V6a2 2 0 0 0-2-2a2 2 0 0 0-2 2v8"/><path d="M18 8a2 2 0 1 1 4 0v6a8 8 0 0 1-8 8h-2c-2.8 0-4.5-.86-5.99-2.34l-3.6-3.6a2 2 0 0 1 2.83-2.82L7 15"/></svg>',
+    brush: '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m12 19 7-7 3 3-7 7-3-3z"/><path d="m18 13-1.5-7.5L2 2l3.5 14.5L13 18l5-5z"/></svg>',
+    alert: '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3Z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>',
+    trash: '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18"/><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"/><path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"/></svg>',
+    replay: '<svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/></svg>',
+    logoSmall: (accent) => `<svg width="24" height="24" viewBox="0 0 64 64" aria-hidden="true"><rect x="2" y="2" width="60" height="60" rx="14" fill="#161816"/><path d="M18 16H37C44.5 16 49 20.4 49 27.2C49 34 44.5 38.4 37 38.4H26V48H18V16ZM26 23V31.4H36.2C39.4 31.4 41.2 29.8 41.2 27.2C41.2 24.6 39.4 23 36.2 23H26Z" fill="#F4F3EE"/><rect x="31" y="39" width="18" height="9" rx="2.5" fill="${accent}"/></svg>`
+  };
+
+  const SCHEMES = {
+    a: {
+      id: 'a', name: '方案 A · 暖矿石瑞士极简', rec: true, accent: '#D94E18',
+      desc: '延续桌面版 v1.2 暖纸白卡与 Logo C 视觉基因，读白底报告最柔和，碳黑遮罩层次清晰。',
+      swatches: ['#F4F3EE', '#FFFFFF', '#161816', '#D94E18', '#127E51']
+    },
+    b: {
+      id: 'b', name: '方案 B · 黑曜石暗房工具', rec: false, accent: '#F26522',
+      desc: '专业修图暗房深色体系，四周退后突出亮白原图，夜间发图零刺眼，天然契合隐私黑匣气质。',
+      swatches: ['#0E1012', '#181B1F', '#F3F4F6', '#F26522', '#34D399']
+    },
+    c: {
+      id: 'c', name: '方案 C · Android 原生冷白', rec: false, accent: '#1D4ED8',
+      desc: 'Material 3 冷白与全胶囊控件，像 Android 15 系统内置隐私模块，从分享菜单切入毫无割裂感。',
+      swatches: ['#F6F8FC', '#FFFFFF', '#111827', '#1D4ED8', '#0F766E']
+    }
+  };
+
+  const AUTO_MASKS = [
+    { id: 'name',   label: '表单',   delay: 190, isText: true },
+    { id: 'idcard', label: '身份证', delay: 290, isText: true },
+    { id: 'phone',  label: '手机',   delay: 390, isText: true },
+    { id: 'refval', label: '误判演示', delay: 560, isText: true },
+    { id: 'qr',     label: '条码',   delay: 760, isText: false }
+  ];
+
+  let viewMode = 'compare';
+  let compareScreen = 'canvas';
+  let singleTheme = 'a';
+  const phoneState = {};
+
+  function getState(key) {
+    if (!phoneState[key]) {
+      phoneState[key] = {
+        modeIdx: 0, // 0:auto, 1:chat, 2:doc
+        toolIdx: 0, // 0:pan, 1:brush
+        selectedMask: null,
+        removedMasks: new Set(),
+        manualBoxes: [], // {x,y,w,h}
+        history: [],     // undo stack
+        zoomSuspect: false,
+        vaultRevealed: false,
+        vaultTabIdx: 0
+      };
+    }
+    return phoneState[key];
+  }
+
+  // Global ripple feedback for .tactile elements
+  document.addEventListener('pointerdown', (e) => {
+    const btn = e.target.closest('.tactile');
+    if (!btn) return;
+    const rect = btn.getBoundingClientRect();
+    const size = Math.max(rect.width, rect.height);
+    const wave = document.createElement('span');
+    wave.className = 'ripple-wave';
+    wave.style.width = wave.style.height = size + 'px';
+    wave.style.left = (e.clientX - rect.left - size / 2) + 'px';
+    wave.style.top = (e.clientY - rect.top - size / 2) + 'px';
+    btn.appendChild(wave);
+    setTimeout(() => wave.remove(), 450);
+  });
+
+  function showToast(phoneId, msg) {
+    const el = document.getElementById('toast-' + phoneId);
+    if (!el) return;
+    el.textContent = msg;
+    el.classList.add('show');
+    clearTimeout(el._t);
+    el._t = setTimeout(() => el.classList.remove('show'), 1800);
+  }
+
+  function renderStatusBar() {
+    return `
+      <div class="status-bar">
+        <span>22:48</span>
+        <span class="camera-dot"></span>
+        <span class="status-icons">
+          <span>离线</span>
+          <svg width="13" height="10" viewBox="0 0 24 14" fill="currentColor" aria-hidden="true"><rect x="1" y="2" width="18" height="10" rx="2" fill="none" stroke="currentColor" stroke-width="2"/><rect x="3.5" y="4.5" width="12" height="5" rx="1"/><rect x="20.5" y="5" width="2" height="4" rx="0.8"/></svg>
+        </span>
+      </div>`;
+  }
+
+  function renderHomeScreen(themeId, phoneId) {
+    const accent = SCHEMES[themeId].accent;
+    return `
+      ${renderStatusBar()}
+      <div class="app-topbar">
+        <div class="topbar-left">
+          ${ICONS.logoSmall(accent)}
+          <span class="topbar-title">PII Redactor</span>
+        </div>
+        <button class="icon-btn tactile" title="设置" onclick="showToast('${phoneId}','已打开设置页')">${ICONS.sliders}</button>
+      </div>
+      <div class="app-body">
+        <div class="trust-pill"><span class="live-dot"></span>${ICONS.shield} <span>零联网 · 零相机 · 零存储权限</span></div>
+
+        <div class="hero-drop">
+          <div class="hero-well tactile" onclick="showToast('${phoneId}','打开系统文件选择器（直读只读流）')">
+            <span style="color:var(--app-accent)">${ICONS.upload}</span>
+            <div class="hero-well-title">选取图片或 PDF 开始脱敏</div>
+            <div class="hero-well-tags">
+              <span class="mini-chip">体检单</span>
+              <span class="mini-chip">聊天长截图</span>
+              <span class="mini-chip">多页 PDF</span>
+              <span class="mini-chip">作业/证件</span>
+            </div>
+          </div>
+          <button class="primary-btn tactile" onclick="showToast('${phoneId}','进入系统选图/PDF（最多 9 份）')">
+            ${ICONS.plus} <span>选取图片 / PDF</span>
+          </button>
+        </div>
+
+        <div class="secondary-row">
+          <button class="sec-card-btn tactile" onclick="showToast('${phoneId}','进入硬件加密私有词库')">
+            <span style="color:var(--app-accent)">${ICONS.lock}</span>
+            <div class="sec-card-title">加密词库</div>
+            <div class="sec-card-meta">12 个敏感词 · 4 个白名单</div>
+          </button>
+          <button class="sec-card-btn tactile" onclick="showToast('${phoneId}','查看系统权限零联网核验指南')">
+            <span style="color:var(--app-safe)">${ICONS.shield}</span>
+            <div class="sec-card-title">零权限验真</div>
+            <div class="sec-card-meta">v0.1.0 · MPL-2.0</div>
+          </button>
+        </div>
+
+        <div class="share-tip">
+          <div class="share-tip-icon">${ICONS.share}</div>
+          <div class="share-tip-body">
+            <strong>更快的用法：</strong>在微信或相册直接点「分享」选 <strong>PII Redactor</strong>，涂黑完直接转发给 AI。
+          </div>
+        </div>
+      </div>
+      <div class="gesture-bar"><div class="gesture-pill"></div></div>
+    `;
+  }
+
+  function renderCanvasScreen(themeId, phoneId) {
+    const st = getState(phoneId);
+    const activeCount = AUTO_MASKS.filter(m => !st.removedMasks.has(m.id)).length + st.manualBoxes.length;
+    const selObj = AUTO_MASKS.find(m => m.id === st.selectedMask);
+
+    function maskHtml(id, label) {
+      const removed = st.removedMasks.has(id);
+      const selected = st.selectedMask === id;
+      return `<span class="mask-box ${removed ? 'removed' : ''} ${selected ? 'selected' : ''}" data-mid="${id}" onclick="toggleMask('${phoneId}','${id}',event)"><span class="mask-tag">${label}</span></span>`;
+    }
+
+    const manualHtml = st.manualBoxes.map((b, idx) =>
+      `<div class="manual-mask" style="left:${b.x}px;top:${b.y}px;width:${b.w}px;height:${b.h}px;" onclick="removeManual('${phoneId}',${idx},event)">手动</div>`
+    ).join('');
+
+    return `
+      ${renderStatusBar()}
+      <div class="app-topbar">
+        <div class="topbar-left">
+          <button class="icon-btn tactile" title="返回" onclick="showToast('${phoneId}','退出画布并释放原图句柄')">${ICONS.back}</button>
+          <span class="topbar-title" id="count-${phoneId}">已涂黑 ${activeCount} 处</span>
+        </div>
+        <div style="display:flex;align-items:center;gap:2px;">
+          <button class="icon-btn tactile" title="撤销" onclick="undoAction('${phoneId}')">${ICONS.undo}</button>
+          <button class="icon-btn tactile" title="按住对比"
+            onpointerdown="setCompareHold('${phoneId}',true)" onpointerup="setCompareHold('${phoneId}',false)" onpointerleave="setCompareHold('${phoneId}',false)">${ICONS.eye}</button>
+        </div>
+      </div>
+
+      <div class="mode-strip">
+        <div class="slide-seg cols-3" id="mode-seg-${phoneId}">
+          <div class="slide-thumb" id="mode-thumb-${phoneId}" style="transform:translateX(${st.modeIdx * 100}%)"></div>
+          <button class="slide-btn ${st.modeIdx===0?'active':''}" onclick="setCanvasMode('${phoneId}',0)">自动</button>
+          <button class="slide-btn ${st.modeIdx===1?'active':''}" onclick="setCanvasMode('${phoneId}',1)">聊天</button>
+          <button class="slide-btn ${st.modeIdx===2?'active':''}" onclick="setCanvasMode('${phoneId}',2)">表单</button>
+        </div>
+        <button class="replay-mini tactile" onclick="playScan('${phoneId}')">${ICONS.replay} 扫描</button>
+      </div>
+
+      <div class="risk-banner">
+        <span style="display:inline-flex;align-items:center;gap:5px;">${ICONS.alert} 顶部表头清晰度偏低</span>
+        <button class="risk-jump tactile" id="jump-btn-${phoneId}" onclick="toggleSuspectZoom('${phoneId}')">${st.zoomSuspect ? '还原视野' : '跳转核对'}</button>
+      </div>
+
+      <div class="canvas-stage" onclick="clearSelection('${phoneId}')">
+        <div class="doc-paper ${st.zoomSuspect ? 'zoom-suspect' : ''} ${st.toolIdx===1 ? 'brush-cursor' : ''}"
+             id="paper-${phoneId}"
+             onpointerdown="startBrush('${phoneId}', event)">
+          <div class="scan-beam"></div>
+          <div class="suspect-halo"></div>
+          <div class="doc-head">
+            <h4>广州市黄埔区人民医院检验报告单</h4>
+            <span>NO.20261214-0829 · 门诊检验科</span>
+          </div>
+
+          <div class="doc-grid">
+            <div class="doc-field"><span class="doc-label">姓名:</span><span class="doc-val">张明远${maskHtml('name','表单')}</span></div>
+            <div class="doc-field"><span class="doc-label">性别:</span><span class="doc-val">男 · 37岁</span></div>
+            <div class="doc-field" style="grid-column:1 / -1;"><span class="doc-label">身份证:</span><span class="doc-val">44010619890512481X${maskHtml('idcard','身份证')}</span></div>
+            <div class="doc-field" style="grid-column:1 / -1;"><span class="doc-label">手机:</span><span class="doc-val">138-0013-8829${maskHtml('phone','手机')}</span></div>
+          </div>
+
+          <div class="doc-table">
+            <div class="doc-row hdr"><span>检验项目</span><span>结果</span><span>参考区间</span></div>
+            <div class="doc-row"><span>白细胞计数 WBC</span><span>6.42</span><span>3.5–9.5</span></div>
+            <div class="doc-row"><span>血红蛋白 HGB</span><span style="position:relative;display:inline-block;">128.5 g/L${maskHtml('refval','误判演示')}</span><span>130–175</span></div>
+            <div class="doc-row"><span>丙氨酸氨基转移酶</span><span>24 U/L</span><span>9–50</span></div>
+            <div class="doc-row"><span>空腹血糖 GLU</span><span>5.18</span><span>3.9–6.1</span></div>
+          </div>
+
+          <div class="doc-footer">
+            <div style="font-size:9.5px;color:#666;line-height:1.45;">
+              <div>报告日期：2026-12-14</div>
+              <div>本报告仅供临床参考</div>
+            </div>
+            <div class="fake-qr">${maskHtml('qr','条码')}</div>
+          </div>
+          ${manualHtml}
+        </div>
+
+        <div class="mask-popover ${selObj ? 'open' : ''}" id="popover-${phoneId}" onclick="event.stopPropagation()">
+          <button class="pop-btn danger tactile" onclick="removeSelectedMask('${phoneId}')">移除遮罩</button>
+          <span class="pop-sep" id="pop-sep-${phoneId}"></span>
+          <button class="pop-btn tactile" id="pop-wl-${phoneId}" onclick="whitelistSelectedMask('${phoneId}')">加入白名单</button>
+        </div>
+      </div>
+
+      <div class="canvas-tools">
+        <div class="slide-seg cols-2 accent-thumb" id="tool-seg-${phoneId}">
+          <div class="slide-thumb" id="tool-thumb-${phoneId}" style="transform:translateX(${st.toolIdx * 100}%)"></div>
+          <button class="slide-btn ${st.toolIdx===0?'active':''}" onclick="setTool('${phoneId}',0)">${ICONS.hand} 浏览/缩放</button>
+          <button class="slide-btn ${st.toolIdx===1?'active':''}" onclick="setTool('${phoneId}',1)">${ICONS.brush} 涂黑画笔</button>
+        </div>
+        <span style="font-size:10.5px;color:var(--app-muted);font-family:var(--font-mono);">TM_20261214.jpg</span>
+      </div>
+
+      <div class="export-dock">
+        <button class="dock-btn primary tactile" onclick="showToast('${phoneId}','已压平 #000000 并调起系统分享')">${ICONS.share} 分享</button>
+        <button class="dock-btn tactile" onclick="showToast('${phoneId}','已复制敏感图片（API 33+ 标记）')">${ICONS.copy} 复制</button>
+        <button class="dock-btn tactile" onclick="showToast('${phoneId}','已存至 Pictures/PII-Redactor/')">${ICONS.download} 保存</button>
+      </div>
+      <div class="gesture-bar"><div class="gesture-pill"></div></div>
+    `;
+  }
+
+  function renderVaultScreen(themeId, phoneId) {
+    const st = getState(phoneId);
+    const words = st.vaultTabIdx === 0
+      ? [
+          { mask: '张**', plain: '张明远' },
+          { mask: '黄埔****小学', plain: '黄埔实验小学' },
+          { mask: '天河区****号', plain: '天河区科韵路88号' },
+          { mask: '林*辰', plain: '林小辰' }
+        ]
+      : [
+          { mask: '血红蛋白 HGB', plain: '血红蛋白 HGB' },
+          { mask: '空腹血糖 GLU', plain: '空腹血糖 GLU' },
+          { mask: '人教版二年级', plain: '人教版二年级' }
+        ];
+
+    return `
+      ${renderStatusBar()}
+      <div class="app-topbar">
+        <div class="topbar-left">
+          <button class="icon-btn tactile" title="返回" onclick="showToast('${phoneId}','返回首页')">${ICONS.back}</button>
+          <span class="topbar-title">加密词库</span>
+        </div>
+        <button class="icon-btn tactile" title="显隐明文" onclick="toggleVaultReveal('${phoneId}')">${ICONS.eye}</button>
+      </div>
+
+      <div class="app-body">
+        <div class="trust-pill"><span class="live-dot"></span>${ICONS.lock} <span>硬件 Keystore 加密 · 禁输入法学习</span></div>
+
+        <div class="slide-seg cols-2" style="width:100%;">
+          <div class="slide-thumb" style="transform:translateX(${st.vaultTabIdx * 100}%)"></div>
+          <button class="slide-btn ${st.vaultTabIdx===0?'active':''}" style="padding:8px;" onclick="setVaultTab('${phoneId}',0)">敏感词 (4)</button>
+          <button class="slide-btn ${st.vaultTabIdx===1?'active':''}" style="padding:8px;" onclick="setVaultTab('${phoneId}',1)">白名单 (3)</button>
+        </div>
+
+        <div class="vault-input-box">
+          <span class="vault-input-fake">批量录入，支持换行或逗号分隔…</span>
+          <button class="add-pill tactile" onclick="showToast('${phoneId}','已加密写入 vault.enc（刷新随机 IV）')">添加</button>
+        </div>
+
+        <div class="word-list">
+          ${words.map(w => `
+            <div class="word-row">
+              <span class="word-text ${st.vaultRevealed ? '' : 'word-mono'}">${st.vaultRevealed ? w.plain : w.mask}</span>
+              <button class="icon-btn tactile" style="width:32px;height:32px;color:var(--app-muted);" onclick="showToast('${phoneId}','已移除词条')">${ICONS.trash}</button>
+            </div>
+          `).join('')}
+        </div>
+      </div>
+      <div class="gesture-bar"><div class="gesture-pill"></div></div>
+    `;
+  }
+
+  function renderSettingsScreen(themeId, phoneId) {
+    return `
+      ${renderStatusBar()}
+      <div class="app-topbar">
+        <div class="topbar-left">
+          <button class="icon-btn tactile" title="返回" onclick="showToast('${phoneId}','返回首页')">${ICONS.back}</button>
+          <span class="topbar-title">设置</span>
+        </div>
+      </div>
+      <div class="app-body">
+        <div class="setting-group">
+          <div class="setting-row">
+            <div>
+              <div class="setting-title">临时分享缓存（2 份）</div>
+              <div class="setting-sub">仅含已脱敏临时文件 · 冷启动自动清理</div>
+            </div>
+            <button class="setting-action tactile" onclick="showToast('${phoneId}','缓存已清空并同步清除剪贴板 URI')">立即清空</button>
+          </div>
+          <div class="setting-row">
+            <div>
+              <div class="setting-title">零联网权限核验指南</div>
+              <div class="setting-sub">前往系统「应用信息 → 权限」亲自核对</div>
+            </div>
+            <button class="setting-action tactile" onclick="showToast('${phoneId}','跳转 Android 系统应用权限页')">去核对</button>
+          </div>
+        </div>
+
+        <div class="setting-group">
+          <div class="setting-row">
+            <div>
+              <div class="setting-title">离线模型与校验</div>
+              <div class="setting-sub">PP-OCRv4 + YuNet + ZXing · SHA-256 锁定</div>
+            </div>
+            <span style="font-size:11.5px;font-weight:700;color:var(--app-safe);">已就绪</span>
+          </div>
+          <div class="setting-row">
+            <div>
+              <div class="setting-title">开源许可与源码仓库</div>
+              <div class="setting-sub">MPL-2.0 · v0.1.0-arm64-v8a</div>
+            </div>
+            <button class="setting-action tactile" onclick="showToast('${phoneId}','展示 MPL-2.0 与 THIRD_PARTY_LICENSES')">查看</button>
+          </div>
+        </div>
+      </div>
+      <div class="gesture-bar"><div class="gesture-pill"></div></div>
+    `;
+  }
+
+  function renderPhone(themeId, screenId, phoneId) {
+    let inner = '';
+    if (screenId === 'home') inner = renderHomeScreen(themeId, phoneId);
+    else if (screenId === 'canvas') inner = renderCanvasScreen(themeId, phoneId);
+    else if (screenId === 'vault') inner = renderVaultScreen(themeId, phoneId);
+    else inner = renderSettingsScreen(themeId, phoneId);
+
+    return `
+      <div class="phone-frame">
+        <div class="phone-screen theme-${themeId}" id="phone-${phoneId}">
+          ${inner}
+          <div class="phone-toast" id="toast-${phoneId}"></div>
+        </div>
+      </div>`;
+  }
+
+  function getActiveCanvasPhoneIds() {
+    if (viewMode === 'compare' && compareScreen === 'canvas') {
+      return ['cmp-a-canvas', 'cmp-b-canvas', 'cmp-c-canvas'];
+    }
+    if (viewMode === 'single') {
+      return [`sgl-${singleTheme}-canvas`];
+    }
+    return [];
+  }
+
+  function playScan(phoneId) {
+    const paper = document.getElementById('paper-' + phoneId);
+    const countEl = document.getElementById('count-' + phoneId);
+    if (!paper) return;
+    const st = getState(phoneId);
+    st.removedMasks.clear();
+    st.selectedMask = null;
+
+    // Reset beam & hide masks briefly
+    paper.classList.remove('scanning');
+    const boxes = paper.querySelectorAll('.mask-box');
+    boxes.forEach(b => {
+      b.classList.remove('removed', 'selected', 'stamping');
+      b.classList.add('hidden-pre-scan');
+    });
+    if (countEl) countEl.textContent = '识别扫描中…';
+
+    void paper.offsetWidth; // trigger reflow
+    paper.classList.add('scanning');
+
+    let hit = 0;
+    AUTO_MASKS.forEach((m) => {
+      setTimeout(() => {
+        const b = paper.querySelector(`.mask-box[data-mid="${m.id}"]`);
+        if (!b) return;
+        b.classList.remove('hidden-pre-scan');
+        b.classList.add('stamping');
+        hit++;
+        if (countEl) countEl.textContent = `已涂黑 ${hit + st.manualBoxes.length} 处`;
+      }, m.delay);
+    });
+    setTimeout(() => {
+      paper.classList.remove('scanning');
+      showToast(phoneId, `本地离线识别完成（1.8s · 零联网）`);
+    }, 1020);
+  }
+
+  function triggerAllScans() {
+    const ids = getActiveCanvasPhoneIds();
+    if (ids.length === 0) {
+      setCompareScreen('canvas');
+      return;
+    }
+    ids.forEach((id, i) => setTimeout(() => playScan(id), i * 110));
+  }
+
+  // Real drag-to-draw brush on document paper
+  function startBrush(phoneId, ev) {
+    const st = getState(phoneId);
+    if (st.toolIdx !== 1) return;
+    if (ev.target.closest('.mask-box') || ev.target.closest('.manual-mask')) return;
+    ev.stopPropagation();
+
+    const paper = document.getElementById('paper-' + phoneId);
+    const rect = paper.getBoundingClientRect();
+    const startX = ev.clientX - rect.left;
+    const startY = ev.clientY - rect.top;
+
+    const preview = document.createElement('div');
+    preview.className = 'brush-preview';
+    preview.style.left = startX + 'px';
+    preview.style.top = startY + 'px';
+    paper.appendChild(preview);
+
+    let box = { x: startX, y: startY, w: 0, h: 0 };
+    const onMove = (me) => {
+      const cx = Math.max(0, Math.min(rect.width, me.clientX - rect.left));
+      const cy = Math.max(0, Math.min(rect.height, me.clientY - rect.top));
+      box = {
+        x: Math.min(startX, cx),
+        y: Math.min(startY, cy),
+        w: Math.abs(cx - startX),
+        h: Math.abs(cy - startY)
+      };
+      preview.style.left = box.x + 'px';
+      preview.style.top = box.y + 'px';
+      preview.style.width = box.w + 'px';
+      preview.style.height = box.h + 'px';
+    };
+    const onUp = () => {
+      window.removeEventListener('pointermove', onMove);
+      window.removeEventListener('pointerup', onUp);
+      preview.remove();
+      if (box.w >= 14 && box.h >= 10) {
+        st.manualBoxes.push(box);
+        st.history.push({ type: 'addManual' });
+        updateSinglePhone(phoneId);
+        showToast(phoneId, '已新增手绘黑框（点击可删或点撤销）');
+      }
+    };
+    window.addEventListener('pointermove', onMove);
+    window.addEventListener('pointerup', onUp);
+  }
+
+  function removeManual(phoneId, idx, ev) {
+    ev.stopPropagation();
+    const st = getState(phoneId);
+    const removed = st.manualBoxes.splice(idx, 1)[0];
+    st.history.push({ type: 'delManual', box: removed });
+    updateSinglePhone(phoneId);
+    showToast(phoneId, '已移除手绘黑框');
+  }
+
+  function updateSinglePhone(phoneId) {
+    const el = document.getElementById('phone-' + phoneId);
+    if (!el) { renderAll(false); return; }
+    const parts = phoneId.split('-');
+    const themeId = parts[1];
+    const screenId = parts[2];
+    let inner = '';
+    if (screenId === 'home') inner = renderHomeScreen(themeId, phoneId);
+    else if (screenId === 'canvas') inner = renderCanvasScreen(themeId, phoneId);
+    else if (screenId === 'vault') inner = renderVaultScreen(themeId, phoneId);
+    else inner = renderSettingsScreen(themeId, phoneId);
+    el.innerHTML = inner + `<div class="phone-toast" id="toast-${phoneId}"></div>`;
+  }
+
+  function renderAll(autoScan = true) {
+    const root = document.getElementById('stageRoot');
+    document.getElementById('compareScreenBar').style.display = viewMode === 'compare' ? 'flex' : 'none';
+    document.getElementById('singleThemePicker').style.display = viewMode === 'single' ? 'inline-flex' : 'none';
+
+    if (viewMode === 'compare') {
+      root.className = 'compare-grid';
+      root.innerHTML = ['a', 'b', 'c'].map(tid => {
+        const sc = SCHEMES[tid];
+        const phoneId = `cmp-${tid}-${compareScreen}`;
+        return `
+          <div class="scheme-col">
+            <div class="scheme-header ${sc.rec ? 'recommended' : ''}">
+              <div class="scheme-top">
+                <span class="scheme-name">${sc.name}</span>
+                ${sc.rec ? '<span class="rec-tag">推荐</span>' : ''}
+              </div>
+              <div class="scheme-desc">${sc.desc}</div>
+              <div class="swatch-row">
+                ${sc.swatches.map(hex => `<span class="swatch" style="background:${hex}" title="${hex}"></span>`).join('')}
+                <span class="swatch-label">${sc.accent}</span>
+              </div>
+            </div>
+            ${renderPhone(tid, compareScreen, phoneId)}
+          </div>`;
+      }).join('');
+    } else {
+      root.className = 'single-grid';
+      const screens = [
+        { id: 'home', title: '1. 首页（零危险权限入口）' },
+        { id: 'canvas', title: '2. 脱敏画布（防误删核心）' },
+        { id: 'vault', title: '3. 硬件加密词库' },
+        { id: 'settings', title: '4. 设置与零权限验真' }
+      ];
+      root.innerHTML = screens.map(s => {
+        const phoneId = `sgl-${singleTheme}-${s.id}`;
+        return `
+          <div class="scheme-col">
+            <div class="screen-caption">${s.title}</div>
+            ${renderPhone(singleTheme, s.id, phoneId)}
+          </div>`;
+      }).join('');
+    }
+
+    if (autoScan) {
+      const ids = getActiveCanvasPhoneIds();
+      ids.forEach((id, i) => setTimeout(() => playScan(id), 180 + i * 120));
+    }
+  }
+
+  function setViewMode(m) {
+    viewMode = m;
+    document.getElementById('modeCompareBtn').classList.toggle('active', m === 'compare');
+    document.getElementById('modeSingleBtn').classList.toggle('active', m === 'single');
+    renderAll(true);
+  }
+  function setCompareScreen(s) {
+    compareScreen = s;
+    document.querySelectorAll('#compareScreenBar .seg-btn').forEach(b => b.classList.toggle('active', b.dataset.s === s));
+    renderAll(s === 'canvas');
+  }
+  function setSingleTheme(t) {
+    singleTheme = t;
+    document.querySelectorAll('#singleThemePicker .seg-btn').forEach(b => b.classList.toggle('active', b.dataset.t === t));
+    renderAll(true);
+  }
+
+  function syncCanvasDom(phoneId) {
+    const st = getState(phoneId);
+    const paper = document.getElementById('paper-' + phoneId);
+    if (!paper) return;
+
+    // Update mask boxes live without rebuilding DOM
+    paper.querySelectorAll('.mask-box').forEach(b => {
+      const id = b.dataset.mid;
+      b.classList.toggle('removed', st.removedMasks.has(id));
+      b.classList.toggle('selected', st.selectedMask === id);
+    });
+
+    // Update count live
+    const activeCount = AUTO_MASKS.filter(m => !st.removedMasks.has(m.id)).length + st.manualBoxes.length;
+    const countEl = document.getElementById('count-' + phoneId);
+    if (countEl) countEl.textContent = `已涂黑 ${activeCount} 处`;
+
+    // Spring popover live
+    const pop = document.getElementById('popover-' + phoneId);
+    const selObj = AUTO_MASKS.find(m => m.id === st.selectedMask);
+    if (pop) {
+      pop.classList.toggle('open', !!selObj);
+      const sep = document.getElementById('pop-sep-' + phoneId);
+      const wl = document.getElementById('pop-wl-' + phoneId);
+      if (sep && wl && selObj) {
+        sep.style.display = selObj.isText ? '' : 'none';
+        wl.style.display = selObj.isText ? '' : 'none';
+      }
+    }
+  }
+
+  function toggleMask(phoneId, maskId, ev) {
+    ev.stopPropagation();
+    const st = getState(phoneId);
+    if (st.removedMasks.has(maskId)) {
+      st.removedMasks.delete(maskId);
+      st.selectedMask = null;
+      syncCanvasDom(phoneId);
+      const b = document.querySelector(`#paper-${phoneId} .mask-box[data-mid="${maskId}"]`);
+      if (b) { b.classList.remove('stamping'); void b.offsetWidth; b.classList.add('stamping'); }
+      showToast(phoneId, '已恢复该处遮罩');
+      return;
+    }
+    st.selectedMask = (st.selectedMask === maskId) ? null : maskId;
+    syncCanvasDom(phoneId);
+  }
+  function clearSelection(phoneId) {
+    const st = getState(phoneId);
+    if (st.selectedMask) { st.selectedMask = null; syncCanvasDom(phoneId); }
+  }
+  function removeSelectedMask(phoneId) {
+    const st = getState(phoneId);
+    if (st.selectedMask) {
+      const id = st.selectedMask;
+      st.removedMasks.add(id);
+      st.history.push({ type: 'removeAuto', id });
+      st.selectedMask = null;
+      syncCanvasDom(phoneId);
+      showToast(phoneId, '已移除误判遮罩（可点撤销恢复）');
+    }
+  }
+  function whitelistSelectedMask(phoneId) {
+    const st = getState(phoneId);
+    if (st.selectedMask) {
+      const id = st.selectedMask;
+      st.removedMasks.add(id);
+      st.history.push({ type: 'removeAuto', id });
+      st.selectedMask = null;
+      syncCanvasDom(phoneId);
+      showToast(phoneId, '已加入白名单并刷新当前页');
+    }
+  }
+  function undoAction(phoneId) {
+    const st = getState(phoneId);
+    const act = st.history.pop();
+    if (!act) { showToast(phoneId, '当前无可撤销操作'); return; }
+    if (act.type === 'removeAuto') {
+      st.removedMasks.delete(act.id);
+      syncCanvasDom(phoneId);
+      const b = document.querySelector(`#paper-${phoneId} .mask-box[data-mid="${act.id}"]`);
+      if (b) { b.classList.remove('stamping'); void b.offsetWidth; b.classList.add('stamping'); }
+      showToast(phoneId, '已撤销：恢复自动遮罩');
+    } else if (act.type === 'addManual') {
+      st.manualBoxes.pop();
+      updateSinglePhone(phoneId);
+      showToast(phoneId, '已撤销：移除手绘黑框');
+    } else if (act.type === 'delManual') {
+      st.manualBoxes.push(act.box);
+      updateSinglePhone(phoneId);
+      showToast(phoneId, '已撤销：恢复手绘黑框');
+    }
+  }
+  function setCompareHold(phoneId, holding) {
+    const p = document.getElementById('paper-' + phoneId);
+    if (p) p.classList.toggle('comparing', holding);
+  }
+  function setCanvasMode(phoneId, idx) {
+    const st = getState(phoneId);
+    st.modeIdx = idx;
+    const thumb = document.getElementById('mode-thumb-' + phoneId);
+    const seg = document.getElementById('mode-seg-' + phoneId);
+    if (thumb) thumb.style.transform = `translateX(${idx * 100}%)`;
+    if (seg) seg.querySelectorAll('.slide-btn').forEach((b, i) => b.classList.toggle('active', i === idx));
+    const names = ['自动模式', '聊天模式（盲涂顶栏与头像列）', '文档表单模式'];
+    showToast(phoneId, '已切换：' + names[idx]);
+  }
+  function setTool(phoneId, idx) {
+    const st = getState(phoneId);
+    st.toolIdx = idx;
+    st.selectedMask = null;
+    const thumb = document.getElementById('tool-thumb-' + phoneId);
+    const seg = document.getElementById('tool-seg-' + phoneId);
+    const paper = document.getElementById('paper-' + phoneId);
+    if (thumb) thumb.style.transform = `translateX(${idx * 100}%)`;
+    if (seg) seg.querySelectorAll('.slide-btn').forEach((b, i) => b.classList.toggle('active', i === idx));
+    if (paper) paper.classList.toggle('brush-cursor', idx === 1);
+    syncCanvasDom(phoneId);
+    showToast(phoneId, idx === 1 ? '涂黑画笔：在体检单空白处拖拽试试' : '浏览/缩放：单指防误删保护');
+  }
+  function toggleSuspectZoom(phoneId) {
+    const st = getState(phoneId);
+    st.zoomSuspect = !st.zoomSuspect;
+    const paper = document.getElementById('paper-' + phoneId);
+    const btn = document.getElementById('jump-btn-' + phoneId);
+    if (paper) paper.classList.toggle('zoom-suspect', st.zoomSuspect);
+    if (btn) btn.textContent = st.zoomSuspect ? '还原视野' : '跳转核对';
+  }
+  function toggleVaultReveal(phoneId) {
+    const st = getState(phoneId);
+    st.vaultRevealed = !st.vaultRevealed;
+    updateSinglePhone(phoneId);
+  }
+  function setVaultTab(phoneId, idx) {
+    const st = getState(phoneId);
+    st.vaultTabIdx = idx;
+    updateSinglePhone(phoneId);
+  }
+
+  renderAll(true);
+</script>
+</body>
+</html>

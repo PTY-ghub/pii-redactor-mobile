@@ -1,0 +1,1233 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>PII Redactor 双端功能清单比对与移动端迁移评审</title>
+<style>
+  :root {
+    /* 表面与中性色（Warm-Paper Editorial） */
+    --bg-paper: #FAF8F5;
+    --bg-card: #FFFFFF;
+    --bg-muted: #F3F0EA;
+    --border-subtle: #E5E7EB;
+    --border-strong: #D1D5DB;
+
+    /* 文字层级 */
+    --text-primary: #1F2937;
+    --text-secondary: #64748B;
+    --text-tertiary: #94A3B8;
+
+    /* 语义色 1：暖琥珀（隐患 / 警示 / 阶段一） */
+    --amber: #D97706;
+    --amber-dark: #B45309;
+    --amber-bg: #FFFBEB;
+    --amber-border: #FDE68A;
+
+    /* 语义色 2：珊瑚红（漏洞 / 红线 / 阻断） */
+    --coral: #DC2626;
+    --coral-dark: #B91C1C;
+    --coral-bg: #FEF2F2;
+    --coral-border: #FECACA;
+
+    /* 语义色 3：皇家靛蓝（主交互 / 探索 / 阶段二） */
+    --indigo: #4F46E5;
+    --indigo-dark: #4338CA;
+    --indigo-bg: #EEF2FF;
+    --indigo-border: #C7D2FE;
+
+    /* 语义色 4：深翡翠绿（验证通过 / 安全闭环 / 阶段三） */
+    --emerald: #059669;
+    --emerald-dark: #047857;
+    --emerald-bg: #ECFDF5;
+    --emerald-border: #A7F3D0;
+
+    /* 投影与圆角 */
+    --shadow-sm: 0 1px 2px rgba(31, 41, 55, 0.04);
+    --shadow-md: 0 4px 16px rgba(31, 41, 55, 0.06);
+    --radius-sm: 8px;
+    --radius-md: 14px;
+    --radius-lg: 20px;
+
+    /* 字体栈 */
+    --font-sans: -apple-system, BlinkMacSystemFont, "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", "Helvetica Neue", Arial, sans-serif;
+    --font-mono: "Cascadia Mono", "JetBrains Mono", Consolas, "Courier New", monospace;
+  }
+
+  * { box-sizing: border-box; }
+  html { scroll-behavior: smooth; }
+  body {
+    margin: 0;
+    background: var(--bg-paper);
+    color: var(--text-primary);
+    font-family: var(--font-sans);
+    font-size: 16px;
+    line-height: 1.7;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  /* 顶部轻量吸顶章节导航（无多重主题切换） */
+  .sticky-nav {
+    position: sticky;
+    top: 0;
+    z-index: 90;
+    background: rgba(250, 248, 245, 0.92);
+    backdrop-filter: blur(8px);
+    border-bottom: 1px solid var(--border-subtle);
+    padding: 10px 20px;
+  }
+  .sticky-nav-inner {
+    max-width: 1040px;
+    margin: 0 auto;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    flex-wrap: wrap;
+  }
+  .nav-brand {
+    font-size: 13.5px;
+    font-weight: 700;
+    color: var(--text-primary);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    max-width: 280px;
+  }
+  .nav-pills {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+  .nav-pill {
+    text-decoration: none;
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--text-secondary);
+    padding: 5px 12px;
+    border-radius: 999px;
+    border: 1px solid transparent;
+    transition: background-color 0.18s ease, color 0.18s ease, border-color 0.18s ease;
+    white-space: nowrap;
+  }
+  .nav-pill:hover { background: var(--bg-muted); color: var(--text-primary); }
+  .nav-pill.active {
+    background: var(--indigo-bg);
+    color: var(--indigo-dark);
+    border-color: var(--indigo-border);
+  }
+  .btn-print {
+    appearance: none;
+    border: 1px solid var(--border-strong);
+    background: var(--bg-card);
+    color: var(--text-secondary);
+    font-family: var(--font-sans);
+    font-size: 12.5px;
+    font-weight: 600;
+    padding: 5px 12px;
+    border-radius: 999px;
+    cursor: pointer;
+    white-space: nowrap;
+  }
+  .btn-print:hover { border-color: var(--indigo); color: var(--indigo-dark); }
+
+  /* 单栏宽屏主容器 */
+  .container {
+    max-width: 1040px;
+    margin: 0 auto;
+    padding: 28px 20px 72px;
+  }
+
+  /* Hero 区域与递进路线图 */
+  .hero-card {
+    background: var(--bg-card);
+    border: 1px solid var(--border-subtle);
+    border-radius: var(--radius-lg);
+    padding: 36px 34px 32px;
+    box-shadow: var(--shadow-md);
+  }
+  .hero-eyebrow {
+    display: inline-flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 8px;
+    font-size: 12.5px;
+    font-weight: 600;
+    color: var(--text-secondary);
+    background: var(--bg-muted);
+    border: 1px solid var(--border-subtle);
+    border-radius: 999px;
+    padding: 4px 12px;
+    margin-bottom: 14px;
+    font-family: var(--font-mono);
+  }
+  h1 {
+    margin: 0 0 18px;
+    font-size: 2.25rem;
+    font-weight: 800;
+    letter-spacing: -0.02em;
+    line-height: 1.24;
+    color: var(--text-primary);
+  }
+  .tldr-box {
+    padding: 15px 18px;
+    background: var(--indigo-bg);
+    border: 1px solid var(--indigo-border);
+    border-left: 4px solid var(--indigo);
+    border-radius: var(--radius-md);
+    color: var(--text-primary);
+    font-size: 0.98rem;
+  }
+
+  /* 递进路线图导览卡 */
+  .roadmap {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 14px;
+    margin-top: 22px;
+  }
+  .roadmap.cols-3 { grid-template-columns: repeat(3, 1fr); }
+  .road-card {
+    display: block;
+    text-decoration: none;
+    background: var(--bg-paper);
+    border: 1px solid var(--border-subtle);
+    border-radius: var(--radius-md);
+    padding: 16px;
+    color: inherit;
+    transition: transform 0.2s ease, border-color 0.2s ease, box-shadow 0.2s ease;
+  }
+  .road-card:hover {
+    transform: translateY(-3px);
+    box-shadow: var(--shadow-md);
+    border-color: var(--indigo);
+  }
+  .road-card[data-tone="amber"]:hover { border-color: var(--amber); }
+  .road-card[data-tone="emerald"]:hover { border-color: var(--emerald); }
+  .road-card[data-tone="coral"]:hover { border-color: var(--coral); }
+  .road-step {
+    font-family: var(--font-mono);
+    font-size: 11.5px;
+    font-weight: 700;
+    color: var(--indigo-dark);
+    margin-bottom: 6px;
+  }
+  .road-card[data-tone="amber"] .road-step { color: var(--amber-dark); }
+  .road-card[data-tone="emerald"] .road-step { color: var(--emerald-dark); }
+  .road-card[data-tone="coral"] .road-step { color: var(--coral-dark); }
+  .road-title { font-size: 0.98rem; font-weight: 700; color: var(--text-primary); margin: 0 0 4px; }
+  .road-desc { font-size: 0.85rem; color: var(--text-secondary); margin: 0; line-height: 1.5; }
+
+  /* 首屏三要素决策条（无真实定量业务指标时替代凑数 KPI 卡） */
+  .decision-strip {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 14px;
+    margin-top: 18px;
+  }
+  .dec-card {
+    background: var(--bg-paper);
+    border: 1px solid var(--border-subtle);
+    border-top: 3px solid var(--indigo);
+    border-radius: var(--radius-md);
+    padding: 15px 16px;
+  }
+  .dec-card.ok { border-top-color: var(--emerald); }
+  .dec-card.warn { border-top-color: var(--amber); }
+  .dec-card.err { border-top-color: var(--coral); }
+  .dec-label {
+    font-size: 12px;
+    font-weight: 700;
+    letter-spacing: 0.02em;
+    color: var(--indigo-dark);
+    margin-bottom: 6px;
+  }
+  .dec-card.ok .dec-label { color: var(--emerald-dark); }
+  .dec-card.warn .dec-label { color: var(--amber-dark); }
+  .dec-card.err .dec-label { color: var(--coral-dark); }
+  .dec-text { font-size: 0.92rem; color: var(--text-primary); margin: 0; line-height: 1.55; }
+
+  .key-point {
+    background: var(--amber-bg);
+    border-bottom: 1.5px solid var(--amber-border);
+    padding: 0 4px;
+    border-radius: 4px;
+    font-weight: 600;
+  }
+
+  /* KPI 指标条（仅在有真实定量数据时使用） */
+  .kpi-grid {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 14px;
+    margin-top: 20px;
+  }
+  .kpi-grid.cols-3 { grid-template-columns: repeat(3, 1fr); }
+  .kpi-grid.cols-2 { grid-template-columns: repeat(2, 1fr); }
+  .kpi-card {
+    background: var(--bg-paper);
+    border: 1px solid var(--border-subtle);
+    border-radius: var(--radius-md);
+    padding: 15px 16px;
+  }
+  .kpi-label { font-size: 12.5px; font-weight: 600; color: var(--text-secondary); margin-bottom: 4px; }
+  .kpi-val {
+    font-family: var(--font-mono);
+    font-variant-numeric: tabular-nums;
+    font-size: 1.65rem;
+    font-weight: 800;
+    color: var(--indigo-dark);
+    line-height: 1.2;
+  }
+  .kpi-val.amber { color: var(--amber-dark); }
+  .kpi-val.emerald { color: var(--emerald-dark); }
+  .kpi-val.coral { color: var(--coral-dark); }
+  .kpi-val small { font-size: 0.85rem; font-weight: 600; color: var(--text-secondary); margin-left: 3px; }
+  .kpi-sub { font-size: 12.5px; color: var(--text-secondary); margin-top: 4px; line-height: 1.45; }
+
+  /* 章节主卡片 */
+  section.card {
+    margin-top: 36px;
+    background: var(--bg-card);
+    border: 1px solid var(--border-subtle);
+    border-radius: var(--radius-lg);
+    padding: 32px;
+    box-shadow: var(--shadow-md);
+  }
+  .badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    font-size: 12px;
+    font-weight: 700;
+    padding: 3px 10px;
+    border-radius: 999px;
+    border: 1px solid transparent;
+    white-space: nowrap;
+  }
+  .b-indigo { background: var(--indigo-bg); color: var(--indigo-dark); border-color: var(--indigo-border); }
+  .b-amber { background: var(--amber-bg); color: var(--amber-dark); border-color: var(--amber-border); }
+  .b-emerald { background: var(--emerald-bg); color: var(--emerald-dark); border-color: var(--emerald-border); }
+  .b-coral { background: var(--coral-bg); color: var(--coral-dark); border-color: var(--coral-border); }
+  .b-muted { background: var(--bg-muted); color: var(--text-secondary); border-color: var(--border-subtle); }
+
+  h2 {
+    margin: 10px 0 18px;
+    font-size: 1.55rem;
+    font-weight: 800;
+    letter-spacing: -0.015em;
+    color: var(--text-primary);
+    line-height: 1.3;
+  }
+  h3 { margin: 20px 0 10px; font-size: 1.08rem; font-weight: 700; color: var(--text-primary); }
+
+  /* 通俗类比 / 核心洞察框 */
+  .analogy-box {
+    display: flex;
+    align-items: flex-start;
+    gap: 14px;
+    background: var(--amber-bg);
+    border: 1px solid var(--amber-border);
+    border-radius: var(--radius-md);
+    padding: 16px 18px;
+    margin: 16px 0 22px;
+  }
+  .analogy-box.indigo { background: var(--indigo-bg); border-color: var(--indigo-border); }
+  .analogy-box.emerald { background: var(--emerald-bg); border-color: var(--emerald-border); }
+  .analogy-icon { font-size: 1.5rem; line-height: 1.2; flex-shrink: 0; }
+  .analogy-tag {
+    display: inline-block;
+    font-size: 12px;
+    font-weight: 700;
+    padding: 2px 9px;
+    border-radius: 999px;
+    background: var(--bg-card);
+    border: 1px solid var(--amber-border);
+    color: var(--amber-dark);
+    white-space: nowrap;
+    flex-shrink: 0;
+    margin-top: 2px;
+  }
+  .analogy-box.indigo .analogy-tag { border-color: var(--indigo-border); color: var(--indigo-dark); }
+  .analogy-box.emerald .analogy-tag { border-color: var(--emerald-border); color: var(--emerald-dark); }
+  .analogy-content { font-size: 0.95rem; color: var(--text-primary); }
+  .analogy-content strong { color: var(--text-primary); }
+
+  /* 嵌入式轻交互微沙盒容器 */
+  .sim-panel {
+    background: var(--bg-paper);
+    border: 1px solid var(--border-strong);
+    border-radius: var(--radius-md);
+    padding: 20px 22px;
+    margin: 18px 0;
+  }
+  .sim-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 10px;
+    padding-bottom: 14px;
+    margin-bottom: 16px;
+    border-bottom: 1px dashed var(--border-strong);
+  }
+  .sim-title { font-size: 1rem; font-weight: 700; color: var(--text-primary); }
+  .status-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 12.5px;
+    font-weight: 700;
+    padding: 4px 12px;
+    border-radius: 999px;
+    border: 1px solid transparent;
+    white-space: nowrap;
+  }
+  .status-pill.ok { background: var(--emerald-bg); color: var(--emerald-dark); border-color: var(--emerald-border); }
+  .status-pill.warn { background: var(--amber-bg); color: var(--amber-dark); border-color: var(--amber-border); }
+  .status-pill.err { background: var(--coral-bg); color: var(--coral-dark); border-color: var(--coral-border); }
+
+  .preset-bar {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin-bottom: 16px;
+  }
+  .preset-btn {
+    appearance: none;
+    min-height: 42px;
+    padding: 8px 14px;
+    border-radius: var(--radius-sm);
+    border: 1px solid var(--border-strong);
+    background: var(--bg-card);
+    color: var(--text-primary);
+    font-family: var(--font-sans);
+    font-size: 13.5px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: border-color 0.18s ease, background-color 0.18s ease, color 0.18s ease;
+  }
+  .preset-btn:hover { border-color: var(--indigo); color: var(--indigo-dark); }
+  .preset-btn.active { background: var(--indigo); border-color: var(--indigo); color: #ffffff; }
+  .preset-btn:focus-visible, .btn-copy:focus-visible, .btn-filter:focus-visible, .search-input:focus-visible {
+    outline: 2px solid var(--indigo);
+    outline-offset: 2px;
+  }
+
+  .split-grid {
+    display: grid;
+    grid-template-columns: 1.15fr 1fr;
+    gap: 18px;
+    align-items: start;
+  }
+  .switch-list { display: flex; flex-direction: column; gap: 10px; }
+  .switch-item {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    background: var(--bg-card);
+    border: 1px solid var(--border-subtle);
+    border-radius: var(--radius-sm);
+    padding: 11px 14px;
+    cursor: pointer;
+  }
+  .switch-item:hover { border-color: var(--border-strong); }
+  .switch-text { font-size: 14px; font-weight: 600; color: var(--text-primary); }
+  .switch-sub { display: block; font-size: 12px; font-weight: 400; color: var(--text-secondary); }
+  .switch {
+    position: relative;
+    width: 44px;
+    height: 24px;
+    flex-shrink: 0;
+  }
+  .switch input { opacity: 0; width: 0; height: 0; position: absolute; }
+  .switch-slider {
+    position: absolute;
+    inset: 0;
+    background: var(--border-strong);
+    border-radius: 999px;
+    transition: background-color 0.2s ease;
+  }
+  .switch-slider::before {
+    content: "";
+    position: absolute;
+    width: 18px;
+    height: 18px;
+    left: 3px;
+    top: 3px;
+    background: #ffffff;
+    border-radius: 50%;
+    box-shadow: var(--shadow-sm);
+    transition: transform 0.2s ease;
+  }
+  .switch input:checked + .switch-slider { background: var(--emerald); }
+  .switch input:checked + .switch-slider::before { transform: translateX(20px); }
+  .switch input:focus-visible + .switch-slider { outline: 2px solid var(--indigo); outline-offset: 2px; }
+
+  .verdict-panel {
+    background: var(--bg-card);
+    border: 1.5px solid var(--border-subtle);
+    border-radius: var(--radius-md);
+    padding: 18px;
+    transition: border-color 0.2s ease, background-color 0.2s ease;
+  }
+  .verdict-panel.ok { background: var(--emerald-bg); border-color: var(--emerald-border); }
+  .verdict-panel.warn { background: var(--amber-bg); border-color: var(--amber-border); }
+  .verdict-panel.err { background: var(--coral-bg); border-color: var(--coral-border); }
+  .verdict-title { font-size: 1.05rem; font-weight: 800; margin: 0 0 8px; }
+  .verdict-panel.ok .verdict-title { color: var(--emerald-dark); }
+  .verdict-panel.warn .verdict-title { color: var(--amber-dark); }
+  .verdict-panel.err .verdict-title { color: var(--coral-dark); }
+
+  @keyframes shake {
+    0%, 100% { transform: translateX(0); }
+    25% { transform: translateX(-5px); }
+    50% { transform: translateX(5px); }
+    75% { transform: translateX(-3px); }
+  }
+  .shake { animation: shake 0.28s ease; }
+
+  /* 即时诊断结论竖条框 */
+  .diagnosis-box {
+    margin-top: 14px;
+    padding: 14px 16px;
+    background: var(--bg-card);
+    border: 1px solid var(--border-subtle);
+    border-left: 4px solid var(--indigo);
+    border-radius: var(--radius-sm);
+    font-size: 0.93rem;
+    color: var(--text-primary);
+  }
+  .diagnosis-box.ok { border-left-color: var(--emerald); }
+  .diagnosis-box.warn { border-left-color: var(--amber); }
+  .diagnosis-box.err { border-left-color: var(--coral); }
+
+  /* 通用网格与子卡片 */
+  .grid-2 { display: grid; grid-template-columns: repeat(2, 1fr); gap: 16px; margin: 14px 0; }
+  .grid-3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; margin: 14px 0; }
+  .sub-card {
+    background: var(--bg-paper);
+    border: 1px solid var(--border-subtle);
+    border-radius: var(--radius-md);
+    padding: 16px 18px;
+  }
+  .sub-card h3 { margin: 0 0 6px; font-size: 0.98rem; }
+  .sub-card p { margin: 0; font-size: 0.9rem; color: var(--text-secondary); }
+
+  /* 定量占比进度条 */
+  .meter-row { margin: 10px 0 14px; }
+  .meter-head { display: flex; justify-content: space-between; font-size: 13.5px; margin-bottom: 5px; font-variant-numeric: tabular-nums; }
+  .meter-track { height: 10px; border-radius: 999px; background: var(--bg-muted); overflow: hidden; }
+  .meter-fill { height: 100%; border-radius: 999px; background: var(--indigo); }
+  .meter-fill.ok { background: var(--emerald); }
+  .meter-fill.warn { background: var(--amber); }
+  .meter-fill.err { background: var(--coral); }
+
+  /* 矢量流程图容器 */
+  .svg-box {
+    background: var(--bg-paper);
+    border: 1px solid var(--border-subtle);
+    border-radius: var(--radius-md);
+    padding: 16px;
+    overflow-x: auto;
+  }
+  .svg-box svg { display: block; width: 100%; min-width: 720px; height: auto; }
+  .svg-caption { font-size: 12.5px; color: var(--text-tertiary); margin-top: 10px; text-align: center; }
+
+  /* 搜索过滤与横向对比表格 */
+  .table-toolbar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    margin-bottom: 14px;
+  }
+  .filter-pills { display: flex; flex-wrap: wrap; gap: 6px; }
+  .btn-filter {
+    appearance: none;
+    min-height: 36px;
+    padding: 5px 13px;
+    border-radius: 999px;
+    border: 1px solid var(--border-strong);
+    background: var(--bg-paper);
+    color: var(--text-secondary);
+    font-family: var(--font-sans);
+    font-size: 13px;
+    font-weight: 600;
+    cursor: pointer;
+  }
+  .btn-filter.active { background: var(--indigo); border-color: var(--indigo); color: #ffffff; }
+  .search-input {
+    min-height: 38px;
+    border: 1px solid var(--border-strong);
+    background: var(--bg-paper);
+    color: var(--text-primary);
+    font-family: var(--font-sans);
+    font-size: 13.5px;
+    padding: 6px 14px;
+    border-radius: 999px;
+    min-width: 240px;
+  }
+  .table-wrap {
+    overflow-x: auto;
+    border: 1px solid var(--border-subtle);
+    border-radius: var(--radius-md);
+  }
+  table { width: 100%; border-collapse: collapse; font-size: 0.92rem; background: var(--bg-card); }
+  th, td { border-bottom: 1px solid var(--border-subtle); padding: 11px 14px; text-align: left; vertical-align: top; }
+  tr:last-child td { border-bottom: none; }
+  th { background: var(--bg-muted); font-weight: 700; color: var(--text-primary); white-space: nowrap; }
+  td:first-child { font-weight: 600; background: rgba(250, 248, 245, 0.55); }
+  td.nowrap, th.nowrap { white-space: nowrap; }
+  td.mono, td.num { font-family: var(--font-mono); font-variant-numeric: tabular-nums; }
+  td.num { text-align: right; }
+  tbody tr:hover td { background: var(--bg-paper); }
+  tr.row-recommended td { background: var(--emerald-bg) !important; }
+  tr.row-recommended td:first-child { border-left: 4px solid var(--emerald); }
+
+  /* 实用行动卡 / 金句命令卡（3 列可复制） */
+  .playbook-box {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 16px;
+    margin: 16px 0;
+  }
+  .play-card {
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    background: var(--bg-paper);
+    border: 1px solid var(--border-subtle);
+    border-radius: var(--radius-md);
+    padding: 18px;
+  }
+  .play-body {
+    background: var(--bg-card);
+    border: 1px solid var(--border-subtle);
+    border-radius: var(--radius-sm);
+    padding: 11px 12px;
+    margin: 10px 0;
+    font-family: var(--font-mono);
+    font-size: 12.5px;
+    line-height: 1.55;
+    color: var(--text-primary);
+    overflow-x: auto;
+    white-space: pre-wrap;
+    word-break: break-word;
+  }
+  .play-intent { font-size: 12.5px; color: var(--text-secondary); margin: 0 0 12px; }
+  .btn-copy {
+    appearance: none;
+    min-height: 42px;
+    width: 100%;
+    border: 1px solid var(--indigo-border);
+    background: var(--indigo-bg);
+    color: var(--indigo-dark);
+    font-family: var(--font-sans);
+    font-size: 13.5px;
+    font-weight: 700;
+    border-radius: var(--radius-sm);
+    cursor: pointer;
+    transition: background-color 0.18s ease, color 0.18s ease;
+  }
+  .btn-copy:hover { background: var(--indigo); color: #ffffff; }
+
+  /* 代码块 */
+  .code-wrap { margin: 14px 0; border-radius: var(--radius-md); overflow: hidden; border: 1px solid var(--border-subtle); }
+  .code-head {
+    display: flex; align-items: center; justify-content: space-between;
+    background: #1E293B; color: #CBD5E1; font-family: var(--font-mono); font-size: 12.5px; padding: 9px 14px;
+  }
+  .code-copy-sm {
+    appearance: none; border: 1px solid rgba(255,255,255,0.22); background: rgba(255,255,255,0.1);
+    color: #F8FAFC; font-size: 12px; padding: 4px 10px; border-radius: 6px; cursor: pointer;
+  }
+  .code-copy-sm:hover { background: rgba(255,255,255,0.2); }
+  pre {
+    margin: 0; background: #0F172A; color: #E2E8F0; padding: 15px 16px;
+    overflow-x: auto; font-family: var(--font-mono); font-size: 13px; line-height: 1.58;
+  }
+  code { font-family: var(--font-mono); font-size: 0.88em; background: var(--bg-muted); padding: 2px 6px; border-radius: 5px; }
+  pre code { background: transparent; padding: 0; font-size: inherit; }
+
+  /* 零删减折叠附录抽屉 */
+  details.drawer {
+    border: 1px solid var(--border-subtle);
+    border-radius: var(--radius-md);
+    background: var(--bg-paper);
+    margin-bottom: 12px;
+  }
+  details.drawer summary {
+    cursor: pointer;
+    padding: 14px 18px;
+    font-weight: 700;
+    color: var(--text-primary);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    list-style: none;
+  }
+  details.drawer summary::-webkit-details-marker { display: none; }
+  details.drawer summary::after { content: "展开 ▾"; font-size: 12.5px; font-weight: 600; color: var(--indigo-dark); font-family: var(--font-mono); }
+  details.drawer[open] summary::after { content: "收起 ▴"; }
+  .drawer-body { padding: 16px 18px 18px; border-top: 1px solid var(--border-subtle); background: var(--bg-card); border-radius: 0 0 var(--radius-md) var(--radius-md); }
+
+  /* 底部自定义深色圆角 Toast（替代原生 alert） */
+  .toast {
+    position: fixed;
+    left: 50%;
+    bottom: 28px;
+    z-index: 200;
+    transform: translate(-50%, 14px);
+    opacity: 0;
+    pointer-events: none;
+    background: #1F2937;
+    color: #FFFFFF;
+    font-size: 13.5px;
+    font-weight: 600;
+    padding: 10px 20px;
+    border-radius: 999px;
+    box-shadow: 0 8px 24px rgba(31, 41, 55, 0.24);
+    transition: opacity 0.2s ease, transform 0.2s ease;
+  }
+  .toast.show { opacity: 1; transform: translate(-50%, 0); }
+
+  .footer-note {
+    text-align: center;
+    font-size: 12.5px;
+    color: var(--text-tertiary);
+    margin-top: 36px;
+    font-family: var(--font-mono);
+  }
+
+  /* 单一响应式断点（<=820px 自动折叠为单列） */
+  @media (max-width: 820px) {
+    .hero-card, section.card { padding: 22px 18px; }
+    h1 { font-size: 1.75rem; }
+    .roadmap, .roadmap.cols-3, .decision-strip, .kpi-grid, .kpi-grid.cols-3, .kpi-grid.cols-2,
+    .split-grid, .playbook-box, .grid-2, .grid-3 { grid-template-columns: 1fr; }
+    .nav-brand { max-width: 100%; }
+  }
+
+  @media print {
+    @page { margin: 14mm; }
+    body { background: #FFFFFF !important; font-size: 10.5pt; }
+    .sticky-nav, .table-toolbar, .preset-bar, .btn-copy, .code-copy-sm, .toast { display: none !important; }
+    .container { padding: 0; max-width: 100%; }
+    .hero-card, section.card { box-shadow: none; border-color: #D1D5DB; padding: 18px; margin-top: 16px; }
+    .dec-card, .kpi-card, .sub-card, .play-card, tr, .analogy-box, .diagnosis-box { break-inside: avoid; }
+    h2 { break-after: avoid; }
+  }
+</style>
+</head>
+<body>
+
+<nav class="sticky-nav" aria-label="章节导航">
+  <div class="sticky-nav-inner">
+    <div class="nav-brand">PII Redactor 双端功能清单比对与移动端迁移评审</div>
+    <div class="nav-pills">
+      <a class="nav-pill active" href="#sec-matrix">全量比对矩阵</a>
+<a class="nav-pill" href="#sec-p0">P0 优先迁入</a>
+<a class="nav-pill" href="#sec-p1">P1 形态改造</a>
+<a class="nav-pill" href="#sec-drop">明确不迁移</a>
+<a class="nav-pill" href="#sec-plan">迭代排期</a>
+      <button class="btn-print" onclick="window.print()">打印 / PDF</button>
+    </div>
+  </div>
+</nav>
+
+<main class="container">
+  <header id="sec-overview" class="hero-card">
+    <div class="hero-eyebrow">评审基准：Windows v1.2 vs Android v0.1 · 协议边界：MPL-2.0 物理隔离 · 2026-12-15</div>
+    <h1>PII Redactor 双端功能清单比对与移动端迁移评审</h1>
+    <div class="tldr-box">
+  <strong>直接结论：</strong>移动端 v0.1 已完整继承 Windows 端的核心离线检测算法，并靠内置可视化画布反超了桌面端「外挂 Stirling-PDF 补刀」流程；当前体感偏简单，根因在<strong>入口便捷度、遮罩精细度、多图批量反馈与词库跨端同步</strong>。v0.2 优先补齐 5 项高价值能力即可拉齐主力体验，桌面专属的悬浮岛、常驻扫盘与 AGPL 依赖坚决不迁。
+</div>
+
+<div class="decision-strip">
+  <div class="dec-card ok">
+    <div class="dec-label">优先迁入（v0.2）</div>
+    <p class="dec-text">剪贴板读图一键导入、字符遮罩自适应外扩与分类开关、词库口令加密导入导出（与桌面端互通）、生物识别解锁与批量删词、多图队列汇总反馈。</p>
+  </div>
+  <div class="dec-card">
+    <div class="dec-label">核心依据</div>
+    <p class="dec-text">v0.1 已跑通 16 KB Android 15 实测且算法召回 100%，但缺少「截图即脱」短路径、换机词库迁移通道与遮罩微调开关，导致日常高频场景步骤偏多。</p>
+  </div>
+  <div class="dec-card err">
+    <div class="dec-label">红线与舍弃</div>
+    <p class="dec-text">不引入悬浮窗、录屏截屏、后台扫盘与 Stirling-PDF 分流；严守 MPL-2.0 协议隔离，禁止迁入 PyMuPDF、libheif 与全量 OpenCV。</p>
+  </div>
+</div>
+
+<div class="roadmap">
+  <a class="road-card" href="#sec-matrix" data-tone="indigo">
+    <div class="road-step">01 · 全景盘点</div>
+    <div class="road-title">双端 18 项能力矩阵</div>
+    <p class="road-desc">按决策级别交互筛选，核对源码现状</p>
+  </a>
+  <a class="road-card" href="#sec-p0" data-tone="emerald">
+    <div class="road-step">02 · 立即补齐</div>
+    <div class="road-title">v0.2 五项高优迁移</div>
+    <p class="road-desc">零危险权限前提下大幅拉升体验</p>
+  </a>
+  <a class="road-card" href="#sec-p1" data-tone="amber">
+    <div class="road-step">03 · 形态改造</div>
+    <div class="road-title">v0.3 四项按需增强</div>
+    <p class="road-desc">拍照直脱、高清 PDF 档位与风险定位</p>
+  </a>
+  <a class="road-card" href="#sec-drop" data-tone="rose">
+    <div class="road-step">04 · 明确舍弃</div>
+    <div class="road-title">四类桌面专属能力</div>
+    <p class="road-desc">避免高危权限弹窗与协议体积破线</p>
+  </a>
+</div>
+  </header>
+
+  <section id="sec-matrix" class="card">
+  <span class="badge b-indigo">01 · 全景盘点</span>
+  <h2>核心检测算法已基本对齐，体验差距集中在入口、遮罩微调与词库流转</h2>
+
+  <div class="sim-panel" style="margin-bottom: 16px;">
+    <div class="sim-controls" style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;">
+      <span style="font-size:13px;font-weight:700;color:var(--ink-secondary);margin-right:4px;">按评审结论筛选：</span>
+      <button type="button" class="filter-btn active" data-filter="all">全部能力</button>
+      <button type="button" class="filter-btn" data-filter="p0">P0 优先迁入</button>
+      <button type="button" class="filter-btn" data-filter="p1">P1 改造迁入</button>
+      <button type="button" class="filter-btn" data-filter="parity">已对齐 / 已反超</button>
+      <button type="button" class="filter-btn" data-filter="drop">明确不迁移</button>
+    </div>
+  </div>
+
+  <div class="table-wrap">
+    <table id="feature-matrix-table">
+      <thead>
+        <tr>
+          <th>功能域</th>
+          <th>Windows 端（v1.2）</th>
+          <th>App 端现状（v0.1）</th>
+          <th class="nowrap">评审结论</th>
+          <th>核心理由与移动改造方式</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr data-cat="parity">
+          <td class="nowrap"><strong>强格式正则检测</strong></td>
+          <td>6 类（身份证 Mod 11-2、银行卡 Luhn、手机、固话、邮箱、统一社会信用代码 Mod 31）+ 跨 token 拼接 + 上下文锚点</td>
+          <td>已 100% 移植至 <code>regex_detector.dart</code>，22 类合成语料召回 100%</td>
+          <td class="nowrap"><span class="badge b-emerald">✓ 已对齐</span></td>
+          <td>规则基线一致，后续随业务同步扩充即可。</td>
+        </tr>
+        <tr data-cat="parity">
+          <td class="nowrap"><strong>表单 / 聊天 / 视觉检测</strong></td>
+          <td><code>label_obb_detector</code> + <code>chat_ui_detector</code> + YuNet 人脸 + zxing 条码 + 长图分块去重</td>
+          <td>已移植至纯 Dart 检测器 + ORT 1.23.2 + zxing-cpp 3.0.2 + 分块去重</td>
+          <td class="nowrap"><span class="badge b-emerald">✓ 已对齐</span></td>
+          <td>核心管线已跑通 16 KB 虚拟机实测，无需推倒重做。</td>
+        </tr>
+        <tr data-cat="parity">
+          <td class="nowrap"><strong>人工复核与补刀</strong></td>
+          <td>高风险件分流至 <code>_review_needed/</code>，调用外部 Stirling-PDF 手动涂黑</td>
+          <td>内置交互式画布：涂黑画笔、点击增删遮罩、按住对比原图、撤回/重做</td>
+          <td class="nowrap"><span class="badge b-indigo">✓ 已反超</span></td>
+          <td>内置画布是移动端核心优势，彻底省掉外部补刀工具。</td>
+        </tr>
+        <tr data-cat="parity">
+          <td class="nowrap"><strong>零元数据与零明文输出</strong></td>
+          <td>去 EXIF/PNG 私有块、PDF 全对象清零、文件名敏感词清洗 <code>&lt;原名&gt;_TM</code></td>
+          <td>零 EXIF PNG/JPEG、图片型 PDF、强制零明文文件名 <code>TM_YYYYMMDD_HHMMSS</code></td>
+          <td class="nowrap"><span class="badge b-emerald">✓ 已对齐</span></td>
+          <td>移动端连原文件名都彻底丢弃，防泄密口径更严。</td>
+        </tr>
+        <tr data-cat="p0" class="row-recommended">
+          <td class="nowrap"><strong>剪贴板读图一键导入</strong></td>
+          <td><code>clipboard_bridge.py</code> 监听并一键脱敏剪贴板截图，支持回写干净图片</td>
+          <td>仅支持导出时「复制图片」，缺少从剪贴板导入截图</td>
+          <td class="nowrap"><span class="badge b-emerald">P0 · 首选迁入</span></td>
+          <td>手机「刚截完图 → 打开 App 立即脱敏」是最高频场景；Android 前台读剪贴板无需额外权限。</td>
+        </tr>
+        <tr data-cat="p0" class="row-recommended">
+          <td class="nowrap"><strong>遮罩精细控制与外扩</strong></td>
+          <td>支持倾斜 OBB 多边形涂黑与 <code>pad_px</code> 安全外扩，无边缘露字</td>
+          <td>仅轴对齐黑框，实测字符切片边缘有 1–2 px 轻微露边；缺少按类别一键开关</td>
+          <td class="nowrap"><span class="badge b-emerald">P0 · 首选迁入</span></td>
+          <td>按字高比例（如 <code>0.25×h</code>）动态外扩消除露边；画布底部增加「人脸 / 条码 / 词库 / 证件」分类快捷开关。</td>
+        </tr>
+        <tr data-cat="p0" class="row-recommended">
+          <td class="nowrap"><strong>加密词库跨端导入导出</strong></td>
+          <td>Windows DPAPI 加密 <code>vault.dpapi</code> + 兼容明文 <code>config/*.txt</code></td>
+          <td>Android Keystore AES-GCM，且 <code>allowBackup=false</code>，换机无法带走词库</td>
+          <td class="nowrap"><span class="badge b-emerald">P0 · 首选迁入</span></td>
+          <td>定义口令派生（PBKDF2 + AES-GCM）的 <code>.piivault</code> 备份包，同时打通换机备份与 Windows 端词库同步。</td>
+        </tr>
+        <tr data-cat="p0" class="row-recommended">
+          <td class="nowrap"><strong>词库锁与批量管理</strong></td>
+          <td><code>vault_panel.py</code> 支持独立密码解锁、失焦自动掩码、勾选批量删除</td>
+          <td>已支持切后台自动掩码，但查看明文无生物识别确认，且只能逐条删除</td>
+          <td class="nowrap"><span class="badge b-emerald">P0 · 首选迁入</span></td>
+          <td>接入系统 <code>BiometricPrompt</code>（设备锁/指纹/面容）保护明文展开，补齐多选批量删除与搜索过滤。</td>
+        </tr>
+        <tr data-cat="p0" class="row-recommended">
+          <td class="nowrap"><strong>多图 / 多页批量队列看板</strong></td>
+          <td><code>queue_model.py</code> 呈现每份文件状态、风险徽标、跳过失败件与单件重试</td>
+          <td>仅顶部简单文档/页码切换条，缺少批处理总览、每页命中数与一键全量反馈</td>
+          <td class="nowrap"><span class="badge b-emerald">P0 · 首选迁入</span></td>
+          <td>增加批量抽屉/缩略图条，展示每张图的命中数与风险标，支持单页跳过与一键打包分享。</td>
+        </tr>
+        <tr data-cat="p1">
+          <td class="nowrap"><strong>纸质单据拍照直脱</strong></td>
+          <td>无（桌面端无便携摄像头场景）</td>
+          <td>v0.1 严守零相机权限，未接入拍照</td>
+          <td class="nowrap"><span class="badge b-amber">P1 · 改造迁入</span></td>
+          <td>纸质体检单、快递面单「拍完即脱、原图不入相册」需求强；v0.3 用 CameraX 运行时按需申请，不选就不弹窗。</td>
+        </tr>
+        <tr data-cat="p1">
+          <td class="nowrap"><strong>风险区高亮定位辅助</strong></td>
+          <td>记录 4 类风险原因并将文件送入 <code>_review_needed/</code></td>
+          <td>仅顶部横幅文字提示风险，未在画布上标出具体可疑区域</td>
+          <td class="nowrap"><span class="badge b-amber">P1 · 改造迁入</span></td>
+          <td>点击风险横幅后，在画布上用琥珀色虚线框标出低置信 OCR 区域，一键转为黑框或画笔补涂。</td>
+        </tr>
+        <tr data-cat="p1">
+          <td class="nowrap"><strong>PDF 分辨率档位与选页导出</strong></td>
+          <td>原生矢量页直接删文本流 + 扫描页 220–250 DPI 光栅化</td>
+          <td>统一光栅化重封为图片型 PDF，暂不支持清晰度档位或挑页导出</td>
+          <td class="nowrap"><span class="badge b-amber">P1 · 改造迁入</span></td>
+          <td>保持纯光栅化（合规且最防泄密），补齐「标准 150 DPI / 高清 220 DPI」档位与页码勾选。</td>
+        </tr>
+        <tr data-cat="p1">
+          <td class="nowrap"><strong>零明文脱敏统计卡片</strong></td>
+          <td><code>audit_logger.py</code> 输出零明文 JSONL 审计日志与控制台汇总</td>
+          <td>无历史统计展示</td>
+          <td class="nowrap"><span class="badge b-amber">P1 · 改造迁入</span></td>
+          <td>在设置页仅保留累计脱敏文档数与拦截项数计数器（绝不存文件名与内容），增强离线隐私体感。</td>
+        </tr>
+        <tr data-cat="p1">
+          <td class="nowrap"><strong>倾斜文档 OBB 多边形烧录</strong></td>
+          <td>支持旋转 4 点多边形精确贴合斜拍文字涂黑</td>
+          <td>当前统一转水平外接矩形（AABB）</td>
+          <td class="nowrap"><span class="badge b-amber">P1 · 改造迁入</span></td>
+          <td>拍照斜角较大时 AABB 易盖住邻行正文，可在原生烧录与画布层逐步支持 4 点多边形。</td>
+        </tr>
+        <tr data-cat="drop">
+          <td class="nowrap"><strong>桌面贴边悬浮灵动岛</strong></td>
+          <td><code>edge_island.py</code> 屏幕侧边停靠、拖入文件即脱敏</td>
+          <td>无</td>
+          <td class="nowrap"><span class="badge b-rose">✗ 不迁移</span></td>
+          <td>Android 需 <code>SYSTEM_ALERT_WINDOW</code> 高危权限且易被国产 ROM 查杀；系统分享菜单已覆盖同等入口。</td>
+        </tr>
+        <tr data-cat="drop">
+          <td class="nowrap"><strong>全局快捷键截屏</strong></td>
+          <td><code>screen_capture.py</code> 全局热键框选桌面区域截屏脱敏</td>
+          <td>无</td>
+          <td class="nowrap"><span class="badge b-rose">✗ 不迁移</span></td>
+          <td>移动端需常驻录屏权限（<code>MediaProjection</code>），用户心理抗拒极强；用「系统截图 + 剪贴板导入」替代。</td>
+        </tr>
+        <tr data-cat="drop">
+          <td class="nowrap"><strong>目录监听与命令行批处理</strong></td>
+          <td><code>inbox/</code> 自动扫盘、移入 <code>archive/</code> 与 <code>cli.py</code></td>
+          <td>无</td>
+          <td class="nowrap"><span class="badge b-rose">✗ 不迁移</span></td>
+          <td>Android Scoped Storage 禁止静默扫盘与移走用户文件，移动端无自动化脚本管道场景。</td>
+        </tr>
+        <tr data-cat="drop">
+          <td class="nowrap"><strong>PyMuPDF / libheif / 全量 OpenCV</strong></td>
+          <td>桌面 Python 依赖（AGPL-3.0-only）</td>
+          <td>物理隔离，改用原生 <code>PdfRenderer</code> + <code>ImageDecoder</code> + 纯 Dart</td>
+          <td class="nowrap"><span class="badge b-rose">✗ 不迁移</span></td>
+          <td>触碰 MPL-2.0 协议红线与 65 MB APK 体积上限，永久禁止引入。</td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+</section>
+
+<section id="sec-p0" class="card">
+  <span class="badge b-emerald">02 · 优先迁入（v0.2）</span>
+  <h2>这五项能力零权限负担，却能直接把 App 从「能跑」拉到「顺手」</h2>
+
+  <div class="analogy-box">
+    <span class="analogy-tag">设计取舍</span>
+    <div class="analogy-content">
+      Windows 端像工厂流水线（拖一批文件进去自动吐出成品），手机端像随身保密印章（刚截完图或收到微信文件，10 秒内涂黑发出去）。v0.2 优先补齐的 5 项能力全部围绕「少点两次、涂得更严、词库能带走」。
+    </div>
+  </div>
+
+  <ul>
+    <li><strong>剪贴板读图一键导入</strong>：首页新增「从剪贴板导入」快捷胶囊（仅在前台点击时读取 <code>ClipboardManager</code> 中的图片 URI/Bitmap，不后台监听、不申请新权限）。用户刚在微信/支付宝截完图，切回 App 点一下直接进画布。</li>
+    <li><strong>遮罩外扩修复 + 分类一键开关</strong>：把 [box_normalizer.dart](file:///d:/Projects/pii-redactor-mobile/lib/core/box_normalizer.dart) 的固定像素外扩改为 <code>max(6px, 0.25 × 行高)</code>，根治刚在虚拟机实测中看到的 1–2 px 字符露边；同时在预览页顶部加轻量分类过滤胶囊（证件号 / 词库 / 人脸 / 条码），方便一键放行不需要遮挡的整类目标。</li>
+    <li><strong>双端互通加密词库包（<code>.piivault</code>）</strong>：采用 PBKDF2-HMAC-SHA256 + AES-256-GCM 封装 JSON 词库，导出为本地加密文件供用户通过微信/网盘自传，解决 <code>allowBackup=false</code> 带来的换机痛点，也让 Windows 端维护好的家人/公司/医院词库 10 秒同步到手机。</li>
+    <li><strong>词库生物识别锁 + 批量管理</strong>：查看明文前增加可选的系统生物识别/锁屏密码确认；列表支持长按多选批量删除与关键词检索，对齐桌面端 <code>VaultPanel</code> 的高频管理体验。</li>
+    <li><strong>多图/多页批量汇总抽屉</strong>：一次导入 2–9 张图或多页 PDF 时，提供缩略图导航条，逐页标注「已涂黑 N 处」与风险小红点，支持剔除无关页和一键批量保存/分享。</li>
+  </ul>
+</section>
+
+<section id="sec-p1" class="card">
+  <span class="badge b-amber">03 · 形态改造（v0.3+）</span>
+  <h2>四项高价值但涉及权限或复杂度的能力，按移动形态改造后再落盘</h2>
+
+  <ul>
+    <li><strong>纸质单据拍照直脱（CameraX）</strong>：针对医院纸质报告、快递单、身份证复印件，拍完直接留在内存句柄走脱敏，<strong>原图绝不写入系统相册</strong>。因需引入 <code>CAMERA</code> 运行时权限，放在 v0.3 作为按需触发功能，不点击拍照永不弹窗。</li>
+    <li><strong>风险区域画布高亮</strong>：把桌面端「高风险文件分流到 <code>_review_needed/</code>」改造成移动端「画布琥珀色虚线预警框」——点击顶部低置信度提示，画布自动缩放到模糊区域，点一下即可转成黑色遮罩。</li>
+    <li><strong>PDF 导出清晰度档位与挑页</strong>：保留纯光栅化安全底线（彻底消灭底层文本流残留），增加「轻享 150 DPI（适合微信发送）」与「高清 220 DPI（适合打印留档）」两档开关，并支持只导出选中的页码。</li>
+    <li><strong>倾斜多边形（OBB）与零明文计数</strong>：在设置页增加本地累计保护统计（仅记数字，零文件名）；针对斜拍照片逐步将 <code>MaskRegion</code> 从矩形扩展为支持 4 点多边形烧录。</li>
+  </ul>
+</section>
+
+<section id="sec-drop" class="card">
+  <span class="badge b-rose">04 · 明确舍弃</span>
+  <h2>四类桌面专属机制在手机端收益低、代价高，应永久排除在路线图外</h2>
+
+  <ul>
+    <li><strong>悬浮灵动岛与全局热键截屏</strong>：在 Android 上依赖悬浮窗与录屏两项最高危权限，不仅会破坏「零危险权限」的核心卖点，在鸿蒙/澎湃/ColorOS 上还会频繁被后台回收，体验远不如「系统分享菜单 + 剪贴板读图」。</li>
+    <li><strong><code>inbox/</code> 目录监听与 CLI 批处理</strong>：桌面端面向电脑文件夹批量整理，手机端受 Scoped Storage 限制无法后台扫盘，也不适合移走用户原始相册文件。</li>
+    <li><strong>Stirling-PDF 外部补刀分流</strong>：桌面端因没有自研可视化画布才借助外部工具；App 端已原生内置手绘涂黑、撤回重做与按住对比，外部跳转反而割裂链路且增加明文二次泄露面。</li>
+    <li><strong>AGPL 依赖与重型视觉库</strong>：<code>PyMuPDF</code>（AGPL-3.0-only）、<code>libheif</code>、全量 <code>libopencv_java4.so</code> 直接违反本仓 MPL-2.0 隔离红线与 65 MB APK 体积上限。</li>
+  </ul>
+</section>
+
+<section id="sec-plan" class="card">
+  <span class="badge b-indigo">05 · 推荐迭代排期</span>
+  <h2>先用最小改动打磨 v0.2 核心体验，再视真机反馈推进 v0.3</h2>
+
+  <div class="table-wrap">
+    <table>
+      <thead>
+        <tr>
+          <th class="nowrap">版本</th>
+          <th>核心目标</th>
+          <th>包含需求</th>
+          <th class="nowrap">权限与体积影响</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr class="row-recommended">
+          <td class="nowrap"><strong>v0.2（建议立即启动）</strong> <span class="badge b-emerald">推荐</span></td>
+          <td>补齐高频易用性与遮罩严密度</td>
+          <td>遮罩水平外扩修复 + 分类开关 + 剪贴板读图 + <code>.piivault</code> 跨端加密导入导出 + 词库多选删除/生物识别锁 + 多图队列缩略图条</td>
+          <td class="nowrap"><span class="badge b-emerald">零新增权限 · &lt; +0.5 MB</span></td>
+        </tr>
+        <tr>
+          <td class="nowrap"><strong>v0.3（场景扩展）</strong></td>
+          <td>覆盖线下纸质件与复杂 PDF</td>
+          <td>CameraX 拍照直脱（原图不落相册）+ 风险区虚线高亮定位 + PDF 清晰度档位/选页导出 + 零明文统计卡片</td>
+          <td class="nowrap"><span class="badge b-amber">按需 CAMERA · +2~3 MB</span></td>
+        </tr>
+        <tr>
+          <td class="nowrap"><strong>v0.4（跨平台）</strong></td>
+          <td>补齐 iOS 端与斜拍精修</td>
+          <td>Phase 2 iOS Swift 薄桥接（复用 100% 纯 Dart 核心与 UI）+ 斜拍 OBB 4 点多边形烧录</td>
+          <td class="nowrap"><span class="badge b-indigo">双端统一发布</span></td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+
+  <details class="drawer" style="margin-top: 16px;">
+    <summary>附录：Windows 端与 App 端核心源码模块对照清单</summary>
+    <div class="drawer-body">
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>能力模块</th>
+              <th>Windows 端源码（只读参考）</th>
+              <th>App 端源码</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td>强格式正则与校验</td>
+              <td><code>src/pii_redactor/detectors/regex_detector.py</code></td>
+              <td><code>lib/core/detectors/regex_detector.dart</code></td>
+            </tr>
+            <tr>
+              <td>表单锚点检测</td>
+              <td><code>src/pii_redactor/detectors/label_obb_detector.py</code></td>
+              <td><code>lib/core/detectors/form_anchor_detector.dart</code></td>
+            </tr>
+            <tr>
+              <td>聊天布局检测</td>
+              <td><code>src/pii_redactor/detectors/chat_ui_detector.py</code></td>
+              <td><code>lib/core/detectors/chat_layout_detector.dart</code></td>
+            </tr>
+            <tr>
+              <td>私有词库检测与加密</td>
+              <td><code>detectors/wordlist_detector.py</code> + <code>core/secret_vault.py</code></td>
+              <td><code>detectors/wordlist_detector.dart</code> + <code>VaultKeystoreBridge.kt</code></td>
+            </tr>
+            <tr>
+              <td>OCR / 人脸 / 条码推理</td>
+              <td><code>detectors/ocr_engine.py</code> + <code>detectors/vision_detector.py</code></td>
+              <td><code>OrtInferenceManager.kt</code> + <code>lib/core/inference_postproc/*</code></td>
+            </tr>
+            <tr>
+              <td>图像与 PDF 编解码</td>
+              <td><code>adapters/image_adapter.py</code> + <code>adapters/pdf_adapter.py</code></td>
+              <td><code>MediaCodecBridge.kt</code> + <code>lib/core/export/*</code></td>
+            </tr>
+            <tr>
+              <td>桌面专属（不迁）</td>
+              <td><code>gui/edge_island.py</code> + <code>gui/screen_capture.py</code> + <code>cli.py</code></td>
+              <td>由系统分享菜单 + 画布 + 剪贴板导入替代</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </details>
+</section>
+
+  <footer class="footer-note">
+    生成时间：2026-12-15 10:53
+  </footer>
+</main>
+
+<div id="app-toast" class="toast" role="status" aria-live="polite"></div>
+
+<script>
+(function () {
+  "use strict";
+
+  var toastTimer = null;
+  function showToast(msg) {
+    var el = document.getElementById("app-toast");
+    if (!el) return;
+    if (toastTimer) clearTimeout(toastTimer);
+    el.textContent = msg;
+    el.classList.add("show");
+    toastTimer = setTimeout(function () { el.classList.remove("show"); }, 1800);
+  }
+  window.__reportToast = showToast;
+
+  function fallbackCopy(text) {
+    var ta = document.createElement("textarea");
+    ta.value = text;
+    ta.setAttribute("readonly", "");
+    ta.style.position = "fixed";
+    ta.style.left = "-9999px";
+    document.body.appendChild(ta);
+    ta.select();
+    var ok = false;
+    try { ok = document.execCommand("copy"); } catch (e) { ok = false; }
+    document.body.removeChild(ta);
+    return ok;
+  }
+
+  function copyText(text, btn) {
+    var done = function () {
+      showToast("已复制到剪贴板 ✓");
+      if (btn) {
+        var old = btn.getAttribute("data-old-label") || btn.textContent;
+        btn.setAttribute("data-old-label", old);
+        btn.textContent = "已复制 ✓";
+        setTimeout(function () { btn.textContent = old; }, 1400);
+      }
+    };
+    if (window.isSecureContext && navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(text).then(done).catch(function () {
+        if (fallbackCopy(text)) done();
+      });
+    } else if (fallbackCopy(text)) {
+      done();
+    }
+  }
+  window.__copyText = copyText;
+
+  document.querySelectorAll("[data-copy]").forEach(function (btn) {
+    btn.addEventListener("click", function () {
+      var target = document.getElementById(btn.getAttribute("data-copy"));
+      if (target) copyText(target.textContent, btn);
+    });
+  });
+
+  document.querySelectorAll("[data-copy-text]").forEach(function (btn) {
+    btn.addEventListener("click", function () {
+      copyText(btn.getAttribute("data-copy-text") || "", btn);
+    });
+  });
+
+  // 通用多表搜索与分类过滤
+  document.querySelectorAll(".filterable-block").forEach(function (block) {
+    var currentCat = "all";
+    var input = block.querySelector(".search-input");
+    var rows = Array.prototype.slice.call(block.querySelectorAll("tbody tr"));
+    function apply() {
+      var q = input ? (input.value || "").trim().toLowerCase() : "";
+      rows.forEach(function (tr) {
+        var cat = tr.getAttribute("data-cat") || "all";
+        var okCat = currentCat === "all" || cat === currentCat;
+        var okText = !q || tr.textContent.toLowerCase().indexOf(q) !== -1;
+        tr.style.display = (okCat && okText) ? "" : "none";
+      });
+    }
+    block.querySelectorAll("button[data-cat]").forEach(function (btn) {
+      btn.addEventListener("click", function () {
+        currentCat = btn.getAttribute("data-cat") || "all";
+        block.querySelectorAll("button[data-cat]").forEach(function (b) {
+          b.classList.toggle("active", b === btn);
+        });
+        apply();
+      });
+    });
+    if (input) input.addEventListener("input", apply);
+  });
+
+  // 滚动监听高亮吸顶导航胶囊
+  var navLinks = Array.prototype.slice.call(document.querySelectorAll(".nav-pill"));
+  var secs = navLinks.map(function (a) { return document.querySelector(a.getAttribute("href")); }).filter(Boolean);
+  function syncNav() {
+    if (!secs.length) return;
+    var idx = 0;
+    secs.forEach(function (s, i) {
+      if (s.getBoundingClientRect().top <= 130) idx = i;
+    });
+    navLinks.forEach(function (a, i) { a.classList.toggle("active", i === idx); });
+  }
+  window.addEventListener("scroll", syncNav, { passive: true });
+  syncNav();
+})();
+</script>
+<style>
+  .filter-btn {
+    border: 1px solid var(--border);
+    background: #FFFFFF;
+    color: var(--ink-secondary);
+    border-radius: 999px;
+    padding: 6px 14px;
+    font-size: 13px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: all 0.15s ease;
+  }
+  .filter-btn:hover {
+    border-color: var(--indigo);
+    color: var(--indigo);
+  }
+  .filter-btn.active {
+    background: var(--ink-primary);
+    border-color: var(--ink-primary);
+    color: #FFFFFF;
+  }
+</style>
+<script>
+  (function () {
+    const buttons = document.querySelectorAll('.filter-btn');
+    const rows = document.querySelectorAll('#feature-matrix-table tbody tr');
+    buttons.forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        buttons.forEach(function (b) { b.classList.remove('active'); });
+        btn.classList.add('active');
+        const target = btn.getAttribute('data-filter');
+        rows.forEach(function (row) {
+          const cat = row.getAttribute('data-cat');
+          row.style.display = (target === 'all' || cat === target) ? '' : 'none';
+        });
+      });
+    });
+  })();
+</script>
+</body>
+</html>
