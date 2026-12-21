@@ -194,8 +194,8 @@ final class Phase0VisionService {
       let range = idx..<next
       let utf16Len = text[range].utf16.count
       var resolved: CGRect? = nil
-      if let normRect = candidate.boundingBox(for: range) {
-        let pxRect = normRect.toImageCoordinates(imageSize, origin: .upperLeft)
+      if let rectObs = candidate.boundingBox(for: range) {
+        let pxRect = rectObs.boundingBox.toImageCoordinates(imageSize, origin: .upperLeft)
         if pxRect.width > 0.5 && pxRect.height > 0.5 {
           resolved = pxRect
         }
