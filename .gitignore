@@ -50,6 +50,8 @@ ios/Flutter/Generated.xcconfig
 ios/Flutter/flutter_export_environment.sh
 ios/Runner.xcodeproj/
 ios/Runner.xcworkspace/
+ios/Runner/GeneratedPluginRegistrant.h
+ios/Runner/GeneratedPluginRegistrant.m
 ios/Pods/
 ios/.symlinks/
 macos/Flutter/ephemeral/

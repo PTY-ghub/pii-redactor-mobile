@@ -1,0 +1,93 @@
+name: Phase 0 iOS Probe Build & XCTest
+
+on:
+  push:
+    branches:
+      - 'phase0-ios-probe'
+  workflow_dispatch:
+    inputs:
+      runner_label:
+        description: 'macOS runner label to test'
+        required: true
+        default: 'macos-15'
+        type: choice
+        options:
+          - 'macos-15'
+          - 'macos-26'
+
+jobs:
+  probe-ios:
+    runs-on: ${{ inputs.runner_label || 'macos-15' }}
+    env:
+      CI: 'true'
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Inspect Xcode & Simulator Runtimes (Probe 1)
+        run: |
+          sw_vers
+          xcodebuild -version
+          xcrun simctl list runtimes
+
+      - name: Setup Flutter 3.50.3
+        uses: subosito/flutter-action@v2
+        with:
+          flutter-version: '3.50.3'
+          channel: 'stable'
+          cache: true
+
+      - name: Install XcodeGen 2.42.0
+        run: |
+          curl -fSL -o xcodegen.artifactbundle.zip \
+            https://github.com/yonaskolb/XcodeGen/releases/download/2.42.0/xcodegen.artifactbundle.zip
+          shasum -a 256 xcodegen.artifactbundle.zip
+          unzip -q xcodegen.artifactbundle.zip -d xcodegen_bundle
+          XCODEGEN_BIN="$(find xcodegen_bundle -type f -name xcodegen -perm +111 | head -n 1)"
+          sudo install -m 755 "$XCODEGEN_BIN" /usr/local/bin/xcodegen
+          xcodegen --version
+
+      - name: Flutter pub get & generate Xcode project
+        run: |
+          flutter pub get
+          xcodegen generate --spec ios/project.yml
+          flutter build ios --simulator --config-only
+
+      - name: Run headless Simulator XCTest (VisionGeometryAndUtf16Tests)
+        run: |
+          SIM_UDID="$(python3 -c "
+          import json, subprocess, sys
+          data = json.loads(subprocess.check_output(['xcrun', 'simctl', 'list', 'devices', 'available', '-j']))
+          for runtime, devs in sorted(data.get('devices', {}).items(), reverse=True):
+              if 'iOS' not in runtime:
+                  continue
+              for d in devs:
+                  if d.get('isAvailable') and 'iPhone' in d.get('name', ''):
+                      print(d['udid'])
+                      sys.exit(0)
+          sys.exit(1)
+          ")"
+          echo "Using Simulator UDID: $SIM_UDID"
+          xcodebuild test \
+            -project ios/Runner.xcodeproj \
+            -scheme Runner \
+            -destination "platform=iOS Simulator,id=$SIM_UDID" \
+            -only-testing:RunnerTests/VisionGeometryAndUtf16Tests \
+            CODE_SIGNING_ALLOWED=NO
+
+      - name: Build unsigned arm64 Release IPA
+        run: |
+          flutter build ios --release --no-codesign --tree-shake-icons
+          mkdir -p build/ios/ipa/Payload
+          cp -R build/ios/iphoneos/Runner.app build/ios/ipa/Payload/
+          (cd build/ios/ipa && ditto -c -k --sequesterRsrc Payload pii-redactor-ios-phase0-probe-arm64-unsigned.ipa)
+          ls -lh build/ios/ipa/pii-redactor-ios-phase0-probe-arm64-unsigned.ipa
+          shasum -a 256 build/ios/ipa/pii-redactor-ios-phase0-probe-arm64-unsigned.ipa
+
+      - name: Upload Phase 0 Probe IPA
+        uses: actions/upload-artifact@v4
+        with:
+          name: phase0-ios-probe-ipa-${{ inputs.runner_label || 'macos-15' }}
+          path: |
+            build/ios/ipa/pii-redactor-ios-phase0-probe-arm64-unsigned.ipa
