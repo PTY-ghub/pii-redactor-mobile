@@ -75,6 +75,7 @@ jobs:
         run: |
           flutter pub get
           dart run pigeon --input pigeons/native_bridge.dart
+          dart format lib/bridge/native_bridge.g.dart
 
       - name: Dart format, analyze & Tier A coverage (>= 85% lib/core/)
         run: |
