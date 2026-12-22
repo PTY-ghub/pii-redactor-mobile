@@ -83,6 +83,7 @@ targets:
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: io.piiredactor.mobile.RunnerTests
+        PRODUCT_NAME: RunnerTests
         GENERATE_INFOPLIST_FILE: YES
         TEST_HOST: "$(BUILT_PRODUCTS_DIR)/Runner.app/$(BUNDLE_EXECUTABLE_FOLDER_PATH)/Runner"
         BUNDLE_LOADER: "$(TEST_HOST)"
