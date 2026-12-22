@@ -35,6 +35,11 @@ abstract class FrameInferenceBackend {
 
   /// Resets any per-session circuit-breaker state (e.g., iOS Vision `forceFast`).
   void resetSession();
+
+  /// Engine-calibrated low-confidence thresholds for `TilerMerger.evaluateRisks`.
+  double get headerOcrConfMin => PolicyConstants.headerOcrConfMin;
+  double get pageLowConfThreshold => PolicyConstants.pageLowConfThreshold;
+  double get pageLowConfRatioMax => PolicyConstants.pageLowConfRatioMax;
 }
 
 /// Pure-core default no-op backend with zero native or test-double dependencies.
@@ -52,6 +57,15 @@ class NoopFrameInferenceBackend implements FrameInferenceBackend {
 
   @override
   void resetSession() {}
+
+  @override
+  double get headerOcrConfMin => PolicyConstants.headerOcrConfMin;
+
+  @override
+  double get pageLowConfThreshold => PolicyConstants.pageLowConfThreshold;
+
+  @override
+  double get pageLowConfRatioMax => PolicyConstants.pageLowConfRatioMax;
 }
 
 /// Android ONNX Runtime + zxing-cpp backend holding [OnnxInferenceHostApi].
@@ -228,6 +242,15 @@ class OnnxFrameInferenceBackend implements FrameInferenceBackend {
 
   @override
   void resetSession() {}
+
+  @override
+  double get headerOcrConfMin => PolicyConstants.headerOcrConfMin;
+
+  @override
+  double get pageLowConfThreshold => PolicyConstants.pageLowConfThreshold;
+
+  @override
+  double get pageLowConfRatioMax => PolicyConstants.pageLowConfRatioMax;
 }
 
 /// iOS Apple Vision backend holding [VisionInferenceHostApi] with per-session
@@ -307,6 +330,15 @@ class VisionFrameInferenceBackend implements FrameInferenceBackend {
   void resetSession() {
     _forceFast = false;
   }
+
+  @override
+  double get headerOcrConfMin => PolicyConstants.visionHeaderOcrConfMin;
+
+  @override
+  double get pageLowConfThreshold => PolicyConstants.visionPageLowConfThreshold;
+
+  @override
+  double get pageLowConfRatioMax => PolicyConstants.visionPageLowConfRatioMax;
 }
 
 /// Deterministic test double for offline unit tests (supports delay gates & custom outputs).
@@ -338,4 +370,13 @@ class FakeFrameInferenceBackend implements FrameInferenceBackend {
   void resetSession() {
     resetCount++;
   }
+
+  @override
+  double get headerOcrConfMin => PolicyConstants.headerOcrConfMin;
+
+  @override
+  double get pageLowConfThreshold => PolicyConstants.pageLowConfThreshold;
+
+  @override
+  double get pageLowConfRatioMax => PolicyConstants.pageLowConfRatioMax;
 }

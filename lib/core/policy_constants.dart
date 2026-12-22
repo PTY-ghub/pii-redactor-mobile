@@ -30,11 +30,16 @@ class PolicyConstants {
   static const double maskTextPadYRatio = 0.06;
   static const double tileMergeIouThreshold = 0.55;
 
-  // Risk & Detection Thresholds
+  // Risk & Detection Thresholds (Android PaddleOCR baseline)
   static const double headerYRatio = 0.28;
   static const double headerOcrConfMin = 0.70;
   static const double pageLowConfThreshold = 0.65;
   static const double pageLowConfRatioMax = 0.20;
+  // iOS Apple Vision discrete confidence calibration (Probe 2 Threshold 1):
+  // Vision routinely assigns 0.5 to crisp CJK/table lines and 0.3 to tiny UI glyphs.
+  static const double visionHeaderOcrConfMin = 0.40;
+  static const double visionPageLowConfThreshold = 0.35;
+  static const double visionPageLowConfRatioMax = 0.35;
   static const double yunetScoreThresh = 0.75;
   static const double yunetNmsThresh = 0.30;
 

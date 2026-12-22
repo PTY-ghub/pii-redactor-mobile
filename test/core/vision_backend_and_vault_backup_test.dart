@@ -7,6 +7,7 @@ import 'package:pii_redactor_mobile/bridge/native_bridge.dart';
 import 'package:pii_redactor_mobile/bridge/native_bridge.g.dart';
 import 'package:pii_redactor_mobile/core/detectors/regex_detector.dart';
 import 'package:pii_redactor_mobile/core/inference_backend.dart';
+import 'package:pii_redactor_mobile/core/pipeline_isolate.dart';
 import 'package:pii_redactor_mobile/core/runtime_paths.dart';
 import 'package:pii_redactor_mobile/core/types.dart';
 import 'package:pii_redactor_mobile/core/vault/vault_repository.dart';
@@ -157,6 +158,137 @@ void main() {
       expect(parseNativeOsStatus('-34018'), -34018);
       expect(parseNativeOsStatus(<String, Object>{'osStatus': -50}), -50);
       expect(parseNativeOsStatus(null), isNull);
+    });
+
+    test('Vision backend calibrates discrete 0.5 confidence without false header/page alarms while keeping blurry warning', () async {
+      final Directory tmpDir = await Directory.systemTemp.createTemp(
+        'pii_vision_conf_',
+      );
+      addTearDown(() => tmpDir.delete(recursive: true));
+
+      final FakeNativeHostBridge bridge = FakeNativeHostBridge(
+        runtimePaths: RuntimePaths(
+          cacheDir: tmpDir.path,
+          dataDir: tmpDir.path,
+          modelsDir: tmpDir.path,
+        ),
+      );
+      final DetectionPipeline visionPipeline = DetectionPipeline(
+        bridge: bridge,
+        inferenceBackend: VisionFrameInferenceBackend(api: _FakeVisionApi()),
+      );
+      final DetectionPipeline defaultPipeline = DetectionPipeline(
+        bridge: bridge,
+      );
+
+      // Crisp CJK lab report under Apple Vision: discrete 0.5 for normal CJK/table
+      // and 1 tiny 0.3 status-bar glyph (20% of tokens).
+      const List<OcrTextToken> crispVisionTokens = <OcrTextToken>[
+        OcrTextToken(
+          text: '检验报告单',
+          confidence: 0.50,
+          x0: 120,
+          y0: 80,
+          x1: 420,
+          y1: 120,
+        ),
+        OcrTextToken(
+          text: '姓名：张三',
+          confidence: 0.50,
+          x0: 60,
+          y0: 150,
+          x1: 240,
+          y1: 190,
+        ),
+        OcrTextToken(
+          text: '40',
+          confidence: 0.30,
+          x0: 880,
+          y0: 20,
+          x1: 930,
+          y1: 50,
+        ),
+        OcrTextToken(
+          text: '抗生素敏感性',
+          confidence: 0.50,
+          x0: 60,
+          y0: 500,
+          x1: 320,
+          y1: 540,
+        ),
+        OcrTextToken(
+          text: '结果正常',
+          confidence: 1.00,
+          x0: 60,
+          y0: 700,
+          x1: 260,
+          y1: 740,
+        ),
+      ];
+
+      final PageAnalysisOutput visionOut = visionPipeline.applyRules(
+        tokens: crispVisionTokens,
+        faceBoxes: const <NormalizedRect>[],
+        barcodeBoxes: const <NormalizedRect>[],
+        imageWidth: 1000,
+        imageHeight: 1400,
+        hasCameraExif: false,
+        requestedMode: RedactionMode.document,
+        vault: VaultData.empty,
+      );
+      expect(
+        visionOut.suspects.map((s) => s.reason),
+        isNot(contains(ReviewReason.headerOrPageLowOcrConf)),
+      );
+
+      // Same 0.5 tokens under Android/default PaddleOCR baseline MUST still warn.
+      final PageAnalysisOutput androidOut = defaultPipeline.applyRules(
+        tokens: crispVisionTokens,
+        faceBoxes: const <NormalizedRect>[],
+        barcodeBoxes: const <NormalizedRect>[],
+        imageWidth: 1000,
+        imageHeight: 1400,
+        hasCameraExif: false,
+        requestedMode: RedactionMode.document,
+        vault: VaultData.empty,
+      );
+      expect(
+        androidOut.suspects.map((s) => s.reason),
+        contains(ReviewReason.headerOrPageLowOcrConf),
+      );
+
+      // Genuinely blurry page under Vision (header avg 0.30 < 0.45) MUST still warn.
+      final PageAnalysisOutput blurryVisionOut = visionPipeline.applyRules(
+        tokens: const <OcrTextToken>[
+          OcrTextToken(
+            text: '模糊表头',
+            confidence: 0.30,
+            x0: 100,
+            y0: 80,
+            x1: 400,
+            y1: 120,
+          ),
+          OcrTextToken(
+            text: '模糊正文',
+            confidence: 0.30,
+            x0: 100,
+            y0: 600,
+            x1: 400,
+            y1: 640,
+          ),
+        ],
+        faceBoxes: const <NormalizedRect>[],
+        barcodeBoxes: const <NormalizedRect>[],
+        imageWidth: 1000,
+        imageHeight: 1400,
+        hasCameraExif: false,
+        requestedMode: RedactionMode.document,
+        vault: VaultData.empty,
+      );
+      expect(
+        blurryVisionOut.suspects.map((s) => s.reason),
+        contains(ReviewReason.headerOrPageLowOcrConf),
+      );
     });
   });
 

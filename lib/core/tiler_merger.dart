@@ -40,6 +40,9 @@ class TilerMerger {
     required bool isBlankPage,
     required double imageWidth,
     required double imageHeight,
+    double headerOcrConfMin = PolicyConstants.headerOcrConfMin,
+    double pageLowConfThreshold = PolicyConstants.pageLowConfThreshold,
+    double pageLowConfRatioMax = PolicyConstants.pageLowConfRatioMax,
   }) {
     final List<SuspectRegion> suspects = <SuspectRegion>[];
     if (imageWidth <= 0 || imageHeight <= 0) return suspects;
@@ -73,12 +76,11 @@ class TilerMerger {
                 headerTokens.length;
 
       final List<OcrTextToken> lowConfTokens = tokens
-          .where((t) => t.confidence < PolicyConstants.pageLowConfThreshold)
+          .where((t) => t.confidence < pageLowConfThreshold)
           .toList();
       final double lowConfRatio = lowConfTokens.length / tokens.length;
 
-      if (headerTokens.isNotEmpty &&
-          headerAvgConf < PolicyConstants.headerOcrConfMin) {
+      if (headerTokens.isNotEmpty && headerAvgConf < headerOcrConfMin) {
         suspects.add(
           const SuspectRegion(
             id: 'risk_low_header_conf',
@@ -91,7 +93,7 @@ class TilerMerger {
             ),
           ),
         );
-      } else if (lowConfRatio > PolicyConstants.pageLowConfRatioMax) {
+      } else if (lowConfRatio > pageLowConfRatioMax) {
         double x0 = imageWidth;
         double y0 = imageHeight;
         double x1 = 0.0;

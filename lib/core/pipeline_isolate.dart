@@ -386,6 +386,9 @@ class DetectionPipeline {
       isBlankPage: isBlankPage,
       imageWidth: imageWidth,
       imageHeight: imageHeight,
+      headerOcrConfMin: inferenceBackend.headerOcrConfMin,
+      pageLowConfThreshold: inferenceBackend.pageLowConfThreshold,
+      pageLowConfRatioMax: inferenceBackend.pageLowConfRatioMax,
     );
 
     final RedactionMode effectiveMode = chatDecision.shouldActivateChat
