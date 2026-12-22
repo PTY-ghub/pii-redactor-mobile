@@ -1,0 +1,103 @@
+name: Runner
+options:
+  bundleIdPrefix: io.piiredactor
+  deploymentTarget:
+    iOS: "18.0"
+  createIntermediateGroups: true
+
+configs:
+  Debug: debug
+  Release: release
+
+configFiles:
+  Debug: Flutter/Debug.xcconfig
+  Release: Flutter/Release.xcconfig
+
+settings:
+  base:
+    IPHONEOS_DEPLOYMENT_TARGET: "18.0"
+    SWIFT_VERSION: "5.0"
+    ENABLE_BITCODE: NO
+    ENABLE_USER_SCRIPT_SANDBOXING: NO
+    ALWAYS_SEARCH_USER_PATHS: NO
+    TARGETED_DEVICE_FAMILY: "1,2"
+    ARCHS[sdk=iphoneos*]: arm64
+    ONLY_ACTIVE_ARCH[config=Debug]: YES
+    ONLY_ACTIVE_ARCH[config=Release]: NO
+
+targets:
+  Runner:
+    type: application
+    platform: iOS
+    deploymentTarget: "18.0"
+    sources:
+      - path: Runner
+        excludes:
+          - "**/*.md"
+      - path: Flutter/AppFrameworkInfo.plist
+        buildPhase: resources
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: io.piiredactor.mobile
+        PRODUCT_NAME: Runner
+        INFOPLIST_FILE: Runner/Info.plist
+        SWIFT_OBJC_BRIDGING_HEADER: Runner/Runner-Bridging-Header.h
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        LD_RUNPATH_SEARCH_PATHS: "$(inherited) @executable_path/Frameworks"
+        CURRENT_PROJECT_VERSION: "$(FLUTTER_BUILD_NUMBER)"
+        MARKETING_VERSION: "$(FLUTTER_BUILD_NAME)"
+      configs:
+        Debug:
+          DEBUG_INFORMATION_FORMAT: dwarf
+        Release:
+          DEBUG_INFORMATION_FORMAT: dwarf-with-dsym
+    dependencies:
+      - sdk: Vision.framework
+      - sdk: CoreGraphics.framework
+      - sdk: ImageIO.framework
+      - sdk: Photos.framework
+      - sdk: PhotosUI.framework
+      - sdk: UniformTypeIdentifiers.framework
+      - sdk: LocalAuthentication.framework
+      - sdk: Security.framework
+      - sdk: CryptoKit.framework
+    preBuildScripts:
+      - name: Run Script (Flutter Build)
+        basedOnDependencyAnalysis: false
+        script: |
+          /bin/sh "$FLUTTER_ROOT/packages/flutter_tools/bin/xcode_backend.sh" build
+    postBuildScripts:
+      - name: Thin Binary (Flutter Embed & Thin)
+        basedOnDependencyAnalysis: false
+        script: |
+          /bin/sh "$FLUTTER_ROOT/packages/flutter_tools/bin/xcode_backend.sh" embed_and_thin
+
+  RunnerTests:
+    type: bundle.unit-test
+    platform: iOS
+    deploymentTarget: "18.0"
+    sources:
+      - path: RunnerTests
+    dependencies:
+      - target: Runner
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: io.piiredactor.mobile.RunnerTests
+        GENERATE_INFOPLIST_FILE: YES
+        TEST_HOST: "$(BUILT_PRODUCTS_DIR)/Runner.app/$(BUNDLE_EXECUTABLE_FOLDER_PATH)/Runner"
+        BUNDLE_LOADER: "$(TEST_HOST)"
+        SWIFT_VERSION: "5.0"
+        IPHONEOS_DEPLOYMENT_TARGET: "18.0"
+
+schemes:
+  Runner:
+    build:
+      targets:
+        Runner: all
+        RunnerTests: [test]
+    test:
+      config: Debug
+      targets:
+        - RunnerTests
+    archive:
+      config: Release

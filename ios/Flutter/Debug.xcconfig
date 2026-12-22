@@ -1,0 +1,3 @@
+#include? "Generated.xcconfig"
+ENABLE_BITCODE = NO
+IPHONEOS_DEPLOYMENT_TARGET = 18.0
