@@ -68,6 +68,7 @@ class ChatLayoutDetector {
     required bool hasCameraExif,
     required RedactionMode requestedMode,
     ProxyRgbImage? proxyRgb,
+    int? sourcePixelWidth,
   }) {
     if (imageWidth <= 0 || imageHeight <= 0) {
       return const ChatLayoutDecision(
@@ -86,7 +87,9 @@ class ChatLayoutDetector {
     final _BgSample? bg = proxy != null ? _sampleEdgeBgAndStd(proxy) : null;
 
     final double aspect = imageHeight / imageWidth;
-    final bool isPhoneWidth = _matchesPhoneWidth(imageWidth.round());
+    final bool isPhoneWidth = _matchesPhoneWidth(
+      sourcePixelWidth ?? imageWidth.round(),
+    );
     final bool hasTopTitleText = _hasTopBarTitleText(tokens, imageWidth);
     final bool hasChatCue =
         _hasCenteredTimestamp(tokens, imageWidth) ||

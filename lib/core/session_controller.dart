@@ -9,6 +9,7 @@ import 'box_normalizer.dart';
 import 'export/pdf_image_writer.dart';
 import 'export/streaming_png_encoder.dart';
 import 'filename_generator.dart';
+import 'inference_backend.dart';
 import 'pipeline_isolate.dart';
 import 'policy_constants.dart';
 import 'runtime_paths.dart';
@@ -28,6 +29,27 @@ class _PageSnapshot {
   final RedactionMode mode;
 }
 
+/// Pure in-memory zero-plaintext runtime diagnostics (never persisted or logged).
+class SessionDiagnosticSnapshot {
+  const SessionDiagnosticSnapshot({
+    this.inferenceMs = 0,
+    this.tileCount = 0,
+    this.fastFallbackCount = 0,
+    this.maskCountsBySource = const <MaskSource, int>{},
+    this.inboxRemainingCount = 0,
+    this.lastErrorCode,
+    this.lastNativeOsStatus,
+  });
+
+  final int inferenceMs;
+  final int tileCount;
+  final int fastFallbackCount;
+  final Map<MaskSource, int> maskCountsBySource;
+  final int inboxRemainingCount;
+  final ErrorCode? lastErrorCode;
+  final int? lastNativeOsStatus;
+}
+
 /// Session controller detached from Flutter Widget tree.
 /// Implements the exact v0.1 state machine:
 /// IDLE -> INGESTING -> DETECTING -> EDITING <-> COMMITTING -> EXPORTED -> DISPOSED
@@ -35,15 +57,23 @@ class RedactionSessionController extends ChangeNotifier {
   RedactionSessionController({
     required NativeHostBridge bridge,
     required VaultRepository vaultRepository,
+    FrameInferenceBackend? inferenceBackend,
     DetectionPipeline? pipeline,
     RedactionStatsRepository? statsRepository,
   }) : _bridge = bridge,
        _vaultRepo = vaultRepository,
-       _pipeline = pipeline ?? DetectionPipeline(bridge: bridge),
+       _inferenceBackend = inferenceBackend ?? pipeline?.inferenceBackend,
+       _pipeline =
+           pipeline ??
+           DetectionPipeline(
+             bridge: bridge,
+             inferenceBackend: inferenceBackend,
+           ),
        _statsRepo = statsRepository ?? RedactionStatsRepository(bridge);
 
   final NativeHostBridge _bridge;
   final VaultRepository _vaultRepo;
+  final FrameInferenceBackend? _inferenceBackend;
   final DetectionPipeline _pipeline;
   final RedactionStatsRepository _statsRepo;
 
@@ -63,6 +93,13 @@ class RedactionSessionController extends ChangeNotifier {
   final Set<MaskSource> _disabledSources = <MaskSource>{};
   List<DocumentEntry> _lastExportedDocs = <DocumentEntry>[];
 
+  int _diagInferenceMs = 0;
+  int _diagTileCount = 0;
+  int _diagFastFallbackCount = 0;
+  int _diagInboxRemainingCount = 0;
+  ErrorCode? _diagLastErrorCode;
+  int? _diagLastNativeOsStatus;
+
   final Map<String, List<_PageSnapshot>> _undoStacks =
       <String, List<_PageSnapshot>>{};
   final Map<String, List<_PageSnapshot>> _redoStacks =
@@ -71,6 +108,38 @@ class RedactionSessionController extends ChangeNotifier {
   SessionState get state => _state;
   ErrorCode? get sessionError => _sessionError;
   String get sessionUuid => _sessionUuid;
+
+  SessionDiagnosticSnapshot get diagnosticSnapshot {
+    final Map<MaskSource, int> maskCounts = <MaskSource, int>{};
+    for (final DocumentEntry doc in validDocuments) {
+      for (final PageEntry page in doc.pages) {
+        for (final MaskRegion m in activeMasksForPage(page)) {
+          maskCounts[m.source] = (maskCounts[m.source] ?? 0) + 1;
+        }
+      }
+    }
+    return SessionDiagnosticSnapshot(
+      inferenceMs: _diagInferenceMs,
+      tileCount: _diagTileCount,
+      fastFallbackCount: _diagFastFallbackCount,
+      maskCountsBySource: Map<MaskSource, int>.unmodifiable(maskCounts),
+      inboxRemainingCount: _diagInboxRemainingCount,
+      lastErrorCode: _diagLastErrorCode,
+      lastNativeOsStatus: _diagLastNativeOsStatus,
+    );
+  }
+
+  void recordCacheStats(CacheStats stats) {
+    _diagInboxRemainingCount = stats.inboxRemainingCount;
+    notifyListeners();
+  }
+
+  void recordDiagnosticError(ErrorCode code, {int? nativeOsStatus}) {
+    _diagLastErrorCode = code;
+    _diagLastNativeOsStatus = nativeOsStatus;
+    notifyListeners();
+  }
+
   List<DocumentEntry> get documents =>
       List<DocumentEntry>.unmodifiable(_documents);
   int get activeDocIndex => _activeDocIndex;
@@ -219,6 +288,10 @@ class RedactionSessionController extends ChangeNotifier {
   }) async {
     _sessionGeneration++;
     await disposeSession(silent: true);
+    _inferenceBackend?.resetSession();
+    _diagInferenceMs = 0;
+    _diagTileCount = 0;
+    _diagFastFallbackCount = 0;
     final int gen = ++_sessionGeneration;
 
     if (handles.isEmpty) {
@@ -472,12 +545,16 @@ class RedactionSessionController extends ChangeNotifier {
           if (gen != _sessionGeneration) return;
           _state = SessionState.failed;
           _sessionError = e.errorCode;
+          _diagLastErrorCode = e.errorCode;
+          _diagLastNativeOsStatus = e.nativeOsStatus;
           notifyListeners();
           return;
         } catch (_) {
           if (gen != _sessionGeneration) return;
           _state = SessionState.failed;
-          _sessionError = ErrorCode.errMediaCorrupt;
+          _sessionError = ErrorCode.errUnknownNative;
+          _diagLastErrorCode = ErrorCode.errUnknownNative;
+          _diagLastNativeOsStatus = null;
           notifyListeners();
           return;
         }
@@ -488,6 +565,10 @@ class RedactionSessionController extends ChangeNotifier {
           }
           return;
         }
+
+        _diagInferenceMs += out.inferenceMs;
+        _diagTileCount += out.tileCount;
+        _diagFastFallbackCount += out.fastFallbackCount;
 
         page.width = out.frameWidth > 0 ? out.frameWidth : page.width;
         page.height = out.frameHeight > 0 ? out.frameHeight : page.height;
@@ -643,6 +724,7 @@ class RedactionSessionController extends ChangeNotifier {
       preservedManualMasks: manualMasks,
       isBlankPage: page.isBlank,
       chatProxyRgb: page.chatProxyRgb,
+      sourcePixelWidth: doc.header!.width,
     );
 
     page.masks = recomputed.masks;
@@ -742,10 +824,11 @@ class RedactionSessionController extends ChangeNotifier {
     notifyListeners();
 
     try {
-      await _bridge.sweepExpiredCache(
+      final CacheStats sweepStats = await _bridge.sweepExpiredCache(
         activeSessionId: _sessionUuid,
         forceAll: false,
       );
+      _diagInboxRemainingCount = sweepStats.inboxRemainingCount;
       final RuntimePaths paths = await _bridge.getRuntimePaths();
       final Directory exportDir = Directory(
         '${paths.cacheDir}/exports/$_sessionUuid',
@@ -944,6 +1027,7 @@ class RedactionSessionController extends ChangeNotifier {
 
   Future<void> disposeSession({bool silent = false}) async {
     _cancelled = true;
+    _inferenceBackend?.resetSession();
     for (final DocumentEntry doc in _documents) {
       for (final PageEntry page in doc.pages) {
         page.scrubPlaintext();

@@ -12,45 +12,42 @@ import 'package:pii_redactor_mobile/ui/vault/vault_screen.dart';
 
 void main() {
   group('v0.2 P0-2: Adaptive text padding & category toggles', () {
-    test(
-      'BoxNormalizer expands text boxes with tight horizontal and safe vertical coverage',
-      () {
-        const BoxNormalizer norm = BoxNormalizer();
-        final List<MaskRegion> masks = norm.normalize(
-          rawBoxes: const <RawDetectionBox>[
-            // 40px tall text box -> expected padX = 2.0px, padY = 2.4px
-            RawDetectionBox(
-              x0: 100,
-              y0: 200,
-              x1: 300,
-              y1: 240,
-              source: MaskSource.regex,
-              category: 'mobile_phone',
-            ),
-            // 12px tall text box -> expected padX = 2.0px (floor), padY = 2.0px (floor)
-            RawDetectionBox(
-              x0: 100,
-              y0: 300,
-              x1: 200,
-              y1: 312,
-              source: MaskSource.wordlist,
-              category: 'custom_word',
-            ),
-          ],
-          faceBoxes: const <NormalizedRect>[],
-          barcodeBoxes: const <NormalizedRect>[],
-          imageWidth: 1000,
-          imageHeight: 1000,
-        );
+    test('BoxNormalizer expands text boxes with tight horizontal and safe vertical coverage', () {
+      const BoxNormalizer norm = BoxNormalizer();
+      final List<MaskRegion> masks = norm.normalize(
+        rawBoxes: const <RawDetectionBox>[
+          // 40px tall text box -> expected padX = 2.0px, padY = 2.4px
+          RawDetectionBox(
+            x0: 100,
+            y0: 200,
+            x1: 300,
+            y1: 240,
+            source: MaskSource.regex,
+            category: 'mobile_phone',
+          ),
+          // 12px tall text box -> expected padX = 2.0px (floor), padY = 2.0px (floor)
+          RawDetectionBox(
+            x0: 100,
+            y0: 300,
+            x1: 200,
+            y1: 312,
+            source: MaskSource.wordlist,
+            category: 'custom_word',
+          ),
+        ],
+        faceBoxes: const <NormalizedRect>[],
+        barcodeBoxes: const <NormalizedRect>[],
+        imageWidth: 1000,
+        imageHeight: 1000,
+      );
 
-        expect(masks.length, 2);
-        expect(masks[0].rect.x0, closeTo((100 - 2.0) / 1000, 1e-6));
-        expect(masks[0].rect.x1, closeTo((300 + 2.0) / 1000, 1e-6));
-        expect(masks[0].rect.y0, closeTo((200 - 2.4) / 1000, 1e-6));
-        expect(masks[1].rect.x0, closeTo((100 - 2.0) / 1000, 1e-6));
-        expect(masks[1].rect.x1, closeTo((200 + 2.0) / 1000, 1e-6));
-      },
-    );
+      expect(masks.length, 2);
+      expect(masks[0].rect.x0, closeTo((100 - 2.0) / 1000, 1e-6));
+      expect(masks[0].rect.x1, closeTo((300 + 2.0) / 1000, 1e-6));
+      expect(masks[0].rect.y0, closeTo((200 - 2.4) / 1000, 1e-6));
+      expect(masks[1].rect.x0, closeTo((100 - 2.0) / 1000, 1e-6));
+      expect(masks[1].rect.x1, closeTo((200 + 2.0) / 1000, 1e-6));
+    });
 
     test(
       'Category toggles filter auto sources without disabling manual masks',

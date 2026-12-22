@@ -15,6 +15,9 @@ import java.io.ByteArrayOutputStream
 import java.nio.ByteBuffer
 private object NativeBridgePigeonUtils {
 
+  fun createConnectionError(channelName: String): FlutterError {
+    return FlutterError("channel-error",  "Unable to establish connection on channel: '$channelName'.", "")  }
+
   fun wrapResult(result: Any?): List<Any?> {
     return listOf(result)
   }
@@ -77,6 +80,18 @@ class FlutterError (
   override val message: String? = null,
   val details: Any? = null
 ) : Throwable()
+
+enum class MediaPickKind(val raw: Int) {
+  ANY(0),
+  PHOTOS(1),
+  DOCUMENTS(2);
+
+  companion object {
+    fun ofRaw(raw: Int): MediaPickKind? {
+      return values().firstOrNull { it.raw == raw }
+    }
+  }
+}
 
 /** Generated class from Pigeon that represents data sent in messages. */
 data class RuntimePathsDto (
@@ -467,6 +482,94 @@ data class NormalizedBoxDto (
 }
 
 /** Generated class from Pigeon that represents data sent in messages. */
+data class VisionTextTokenDto (
+  /** Dart UTF-16 length N = text.length. */
+  val text: String,
+  val confidence: Double,
+  val x0: Double,
+  val y0: Double,
+  val x1: Double,
+  val y1: Double,
+  /** Flattened [x0, y0, x1, y1, ...] of length 4 * text.length in frame pixels (top-left origin). */
+  val charBoxesFlat: DoubleArray
+)
+ {
+  companion object {
+    fun fromList(pigeonVar_list: List<Any?>): VisionTextTokenDto {
+      val text = pigeonVar_list[0] as String
+      val confidence = pigeonVar_list[1] as Double
+      val x0 = pigeonVar_list[2] as Double
+      val y0 = pigeonVar_list[3] as Double
+      val x1 = pigeonVar_list[4] as Double
+      val y1 = pigeonVar_list[5] as Double
+      val charBoxesFlat = pigeonVar_list[6] as DoubleArray
+      return VisionTextTokenDto(text, confidence, x0, y0, x1, y1, charBoxesFlat)
+    }
+  }
+  fun toList(): List<Any?> {
+    return listOf(
+      text,
+      confidence,
+      x0,
+      y0,
+      x1,
+      y1,
+      charBoxesFlat,
+    )
+  }
+  override fun equals(other: Any?): Boolean {
+    if (other !is VisionTextTokenDto) {
+      return false
+    }
+    if (this === other) {
+      return true
+    }
+    return NativeBridgePigeonUtils.deepEquals(toList(), other.toList())  }
+
+  override fun hashCode(): Int = toList().hashCode()
+}
+
+/** Generated class from Pigeon that represents data sent in messages. */
+data class VisionFrameResultDto (
+  val tokens: List<VisionTextTokenDto>,
+  val faceBoxes: List<NormalizedBoxDto>,
+  val barcodeBoxes: List<NormalizedBoxDto>,
+  val usedFastFallback: Boolean,
+  val elapsedMs: Long
+)
+ {
+  companion object {
+    fun fromList(pigeonVar_list: List<Any?>): VisionFrameResultDto {
+      val tokens = pigeonVar_list[0] as List<VisionTextTokenDto>
+      val faceBoxes = pigeonVar_list[1] as List<NormalizedBoxDto>
+      val barcodeBoxes = pigeonVar_list[2] as List<NormalizedBoxDto>
+      val usedFastFallback = pigeonVar_list[3] as Boolean
+      val elapsedMs = pigeonVar_list[4] as Long
+      return VisionFrameResultDto(tokens, faceBoxes, barcodeBoxes, usedFastFallback, elapsedMs)
+    }
+  }
+  fun toList(): List<Any?> {
+    return listOf(
+      tokens,
+      faceBoxes,
+      barcodeBoxes,
+      usedFastFallback,
+      elapsedMs,
+    )
+  }
+  override fun equals(other: Any?): Boolean {
+    if (other !is VisionFrameResultDto) {
+      return false
+    }
+    if (this === other) {
+      return true
+    }
+    return NativeBridgePigeonUtils.deepEquals(toList(), other.toList())  }
+
+  override fun hashCode(): Int = toList().hashCode()
+}
+
+/** Generated class from Pigeon that represents data sent in messages. */
 data class PageJpegResultDto (
   val jpegBytes: ByteArray,
   val pageWidthPt: Double,
@@ -503,20 +606,23 @@ data class PageJpegResultDto (
 /** Generated class from Pigeon that represents data sent in messages. */
 data class CacheStatsDto (
   val fileCount: Long,
-  val totalBytes: Long
+  val totalBytes: Long,
+  val inboxRemainingCount: Long
 )
  {
   companion object {
     fun fromList(pigeonVar_list: List<Any?>): CacheStatsDto {
       val fileCount = pigeonVar_list[0] as Long
       val totalBytes = pigeonVar_list[1] as Long
-      return CacheStatsDto(fileCount, totalBytes)
+      val inboxRemainingCount = pigeonVar_list[2] as Long
+      return CacheStatsDto(fileCount, totalBytes, inboxRemainingCount)
     }
   }
   fun toList(): List<Any?> {
     return listOf(
       fileCount,
       totalBytes,
+      inboxRemainingCount,
     )
   }
   override fun equals(other: Any?): Boolean {
@@ -530,67 +636,121 @@ data class CacheStatsDto (
 
   override fun hashCode(): Int = toList().hashCode()
 }
+
+/** Generated class from Pigeon that represents data sent in messages. */
+data class ProvisioningStatusDto (
+  val remainingDays: Long,
+  val expirationEpochMs: Long,
+  val isFreePersonalProfile: Boolean
+)
+ {
+  companion object {
+    fun fromList(pigeonVar_list: List<Any?>): ProvisioningStatusDto {
+      val remainingDays = pigeonVar_list[0] as Long
+      val expirationEpochMs = pigeonVar_list[1] as Long
+      val isFreePersonalProfile = pigeonVar_list[2] as Boolean
+      return ProvisioningStatusDto(remainingDays, expirationEpochMs, isFreePersonalProfile)
+    }
+  }
+  fun toList(): List<Any?> {
+    return listOf(
+      remainingDays,
+      expirationEpochMs,
+      isFreePersonalProfile,
+    )
+  }
+  override fun equals(other: Any?): Boolean {
+    if (other !is ProvisioningStatusDto) {
+      return false
+    }
+    if (this === other) {
+      return true
+    }
+    return NativeBridgePigeonUtils.deepEquals(toList(), other.toList())  }
+
+  override fun hashCode(): Int = toList().hashCode()
+}
 private open class NativeBridgePigeonCodec : StandardMessageCodec() {
   override fun readValueOfType(type: Byte, buffer: ByteBuffer): Any? {
     return when (type) {
       129.toByte() -> {
-        return (readValue(buffer) as? List<Any?>)?.let {
-          RuntimePathsDto.fromList(it)
+        return (readValue(buffer) as Long?)?.let {
+          MediaPickKind.ofRaw(it.toInt())
         }
       }
       130.toByte() -> {
         return (readValue(buffer) as? List<Any?>)?.let {
-          MediaHeaderDto.fromList(it)
+          RuntimePathsDto.fromList(it)
         }
       }
       131.toByte() -> {
         return (readValue(buffer) as? List<Any?>)?.let {
-          FrameDecodeSpecDto.fromList(it)
+          MediaHeaderDto.fromList(it)
         }
       }
       132.toByte() -> {
         return (readValue(buffer) as? List<Any?>)?.let {
-          FrameInfoDto.fromList(it)
+          FrameDecodeSpecDto.fromList(it)
         }
       }
       133.toByte() -> {
         return (readValue(buffer) as? List<Any?>)?.let {
-          ProxyRgbDto.fromList(it)
+          FrameInfoDto.fromList(it)
         }
       }
       134.toByte() -> {
         return (readValue(buffer) as? List<Any?>)?.let {
-          DetProbMapDto.fromList(it)
+          ProxyRgbDto.fromList(it)
         }
       }
       135.toByte() -> {
         return (readValue(buffer) as? List<Any?>)?.let {
-          QuadDto.fromList(it)
+          DetProbMapDto.fromList(it)
         }
       }
       136.toByte() -> {
         return (readValue(buffer) as? List<Any?>)?.let {
-          RecTokenRawDto.fromList(it)
+          QuadDto.fromList(it)
         }
       }
       137.toByte() -> {
         return (readValue(buffer) as? List<Any?>)?.let {
-          YunetRawOutputDto.fromList(it)
+          RecTokenRawDto.fromList(it)
         }
       }
       138.toByte() -> {
         return (readValue(buffer) as? List<Any?>)?.let {
-          NormalizedBoxDto.fromList(it)
+          YunetRawOutputDto.fromList(it)
         }
       }
       139.toByte() -> {
         return (readValue(buffer) as? List<Any?>)?.let {
-          PageJpegResultDto.fromList(it)
+          NormalizedBoxDto.fromList(it)
         }
       }
       140.toByte() -> {
         return (readValue(buffer) as? List<Any?>)?.let {
+          VisionTextTokenDto.fromList(it)
+        }
+      }
+      141.toByte() -> {
+        return (readValue(buffer) as? List<Any?>)?.let {
+          VisionFrameResultDto.fromList(it)
+        }
+      }
+      142.toByte() -> {
+        return (readValue(buffer) as? List<Any?>)?.let {
+          PageJpegResultDto.fromList(it)
+        }
+      }
+      143.toByte() -> {
+        return (readValue(buffer) as? List<Any?>)?.let {
           CacheStatsDto.fromList(it)
+        }
+      }
+      144.toByte() -> {
+        return (readValue(buffer) as? List<Any?>)?.let {
+          ProvisioningStatusDto.fromList(it)
         }
       }
       else -> super.readValueOfType(type, buffer)
@@ -598,52 +758,68 @@ private open class NativeBridgePigeonCodec : StandardMessageCodec() {
   }
   override fun writeValue(stream: ByteArrayOutputStream, value: Any?)   {
     when (value) {
-      is RuntimePathsDto -> {
+      is MediaPickKind -> {
         stream.write(129)
-        writeValue(stream, value.toList())
+        writeValue(stream, value.raw)
       }
-      is MediaHeaderDto -> {
+      is RuntimePathsDto -> {
         stream.write(130)
         writeValue(stream, value.toList())
       }
-      is FrameDecodeSpecDto -> {
+      is MediaHeaderDto -> {
         stream.write(131)
         writeValue(stream, value.toList())
       }
-      is FrameInfoDto -> {
+      is FrameDecodeSpecDto -> {
         stream.write(132)
         writeValue(stream, value.toList())
       }
-      is ProxyRgbDto -> {
+      is FrameInfoDto -> {
         stream.write(133)
         writeValue(stream, value.toList())
       }
-      is DetProbMapDto -> {
+      is ProxyRgbDto -> {
         stream.write(134)
         writeValue(stream, value.toList())
       }
-      is QuadDto -> {
+      is DetProbMapDto -> {
         stream.write(135)
         writeValue(stream, value.toList())
       }
-      is RecTokenRawDto -> {
+      is QuadDto -> {
         stream.write(136)
         writeValue(stream, value.toList())
       }
-      is YunetRawOutputDto -> {
+      is RecTokenRawDto -> {
         stream.write(137)
         writeValue(stream, value.toList())
       }
-      is NormalizedBoxDto -> {
+      is YunetRawOutputDto -> {
         stream.write(138)
         writeValue(stream, value.toList())
       }
-      is PageJpegResultDto -> {
+      is NormalizedBoxDto -> {
         stream.write(139)
         writeValue(stream, value.toList())
       }
-      is CacheStatsDto -> {
+      is VisionTextTokenDto -> {
         stream.write(140)
+        writeValue(stream, value.toList())
+      }
+      is VisionFrameResultDto -> {
+        stream.write(141)
+        writeValue(stream, value.toList())
+      }
+      is PageJpegResultDto -> {
+        stream.write(142)
+        writeValue(stream, value.toList())
+      }
+      is CacheStatsDto -> {
+        stream.write(143)
+        writeValue(stream, value.toList())
+      }
+      is ProvisioningStatusDto -> {
+        stream.write(144)
         writeValue(stream, value.toList())
       }
       else -> super.writeValue(stream, value)
@@ -653,20 +829,16 @@ private open class NativeBridgePigeonCodec : StandardMessageCodec() {
 
 
 /** Generated interface from Pigeon that represents a handler of messages from Flutter. */
-interface NativeHostApi {
+interface CoreHostApi {
   fun getRuntimePaths(callback: (Result<RuntimePathsDto>) -> Unit)
-  fun pickMediaSources(allowMultiple: Boolean, callback: (Result<List<Long>>) -> Unit)
-  fun consumePendingShareHandles(callback: (Result<List<Long>>) -> Unit)
+  fun pickMediaSources(allowMultiple: Boolean, kind: MediaPickKind, callback: (Result<List<Long>>) -> Unit)
+  fun consumePendingIntakeHandles(callback: (Result<List<Long>>) -> Unit)
   fun importImageFromClipboard(callback: (Result<Long?>) -> Unit)
   fun capturePaperDocumentInMemory(callback: (Result<Long?>) -> Unit)
   fun authenticateForVaultReveal(reason: String, callback: (Result<Boolean>) -> Unit)
   fun probeMediaHeader(sourceHandle: Long, callback: (Result<MediaHeaderDto>) -> Unit)
   fun disposeSourceHandle(sourceHandle: Long, callback: (Result<Unit>) -> Unit)
   fun decodeInferenceFrame(sourceHandle: Long, spec: FrameDecodeSpecDto, callback: (Result<FrameInfoDto>) -> Unit)
-  fun runOcrDet(frameHandle: Long, callback: (Result<DetProbMapDto>) -> Unit)
-  fun cropAndRunOcrClsRec(frameHandle: Long, quads: List<QuadDto>, callback: (Result<List<RecTokenRawDto>>) -> Unit)
-  fun runYunetFace(frameHandle: Long, callback: (Result<YunetRawOutputDto>) -> Unit)
-  fun scanBarcodes(frameHandle: Long, callback: (Result<List<NormalizedBoxDto>>) -> Unit)
   fun extractFrameProxyRgb(frameHandle: Long, maxWidth: Long, callback: (Result<ProxyRgbDto?>) -> Unit)
   fun releaseFrame(frameHandle: Long, callback: (Result<Unit>) -> Unit)
   fun decodePreviewTile(sourceHandle: Long, spec: FrameDecodeSpecDto, callback: (Result<ByteArray>) -> Unit)
@@ -676,22 +848,26 @@ interface NativeHostApi {
   fun loadEncryptedVaultJson(callback: (Result<String?>) -> Unit)
   fun saveEncryptedVaultJson(plainJson: String, callback: (Result<Unit>) -> Unit)
   fun resetEncryptedVault(callback: (Result<Unit>) -> Unit)
+  fun sealVaultBackup(plainJson: String, passphrase: String, callback: (Result<String>) -> Unit)
+  fun openVaultBackup(envelopeJson: String, passphrase: String, callback: (Result<String>) -> Unit)
+  fun pickAndReadVaultBackupEnvelope(callback: (Result<String?>) -> Unit)
+  fun getProvisioningStatus(callback: (Result<ProvisioningStatusDto?>) -> Unit)
   fun shareExportFiles(paths: List<String>, mimeType: String, callback: (Result<Unit>) -> Unit)
   fun copyImageSensitive(path: String, callback: (Result<Unit>) -> Unit)
   fun saveToPublicStorage(path: String, mimeType: String, callback: (Result<String>) -> Unit)
   fun sweepExpiredCache(activeSessionId: String?, forceAll: Boolean, callback: (Result<CacheStatsDto>) -> Unit)
 
   companion object {
-    /** The codec used by NativeHostApi. */
+    /** The codec used by CoreHostApi. */
     val codec: MessageCodec<Any?> by lazy {
       NativeBridgePigeonCodec()
     }
-    /** Sets up an instance of `NativeHostApi` to handle messages through the `binaryMessenger`. */
+    /** Sets up an instance of `CoreHostApi` to handle messages through the `binaryMessenger`. */
     @JvmOverloads
-    fun setUp(binaryMessenger: BinaryMessenger, api: NativeHostApi?, messageChannelSuffix: String = "") {
+    fun setUp(binaryMessenger: BinaryMessenger, api: CoreHostApi?, messageChannelSuffix: String = "") {
       val separatedMessageChannelSuffix = if (messageChannelSuffix.isNotEmpty()) ".$messageChannelSuffix" else ""
       run {
-        val channel = BasicMessageChannel<Any?>(binaryMessenger, "dev.flutter.pigeon.pii_redactor_mobile.NativeHostApi.getRuntimePaths$separatedMessageChannelSuffix", codec)
+        val channel = BasicMessageChannel<Any?>(binaryMessenger, "dev.flutter.pigeon.pii_redactor_mobile.CoreHostApi.getRuntimePaths$separatedMessageChannelSuffix", codec)
         if (api != null) {
           channel.setMessageHandler { _, reply ->
             api.getRuntimePaths{ result: Result<RuntimePathsDto> ->
@@ -709,12 +885,13 @@ interface NativeHostApi {
         }
       }
       run {
-        val channel = BasicMessageChannel<Any?>(binaryMessenger, "dev.flutter.pigeon.pii_redactor_mobile.NativeHostApi.pickMediaSources$separatedMessageChannelSuffix", codec)
+        val channel = BasicMessageChannel<Any?>(binaryMessenger, "dev.flutter.pigeon.pii_redactor_mobile.CoreHostApi.pickMediaSources$separatedMessageChannelSuffix", codec)
         if (api != null) {
           channel.setMessageHandler { message, reply ->
             val args = message as List<Any?>
             val allowMultipleArg = args[0] as Boolean
-            api.pickMediaSources(allowMultipleArg) { result: Result<List<Long>> ->
+            val kindArg = args[1] as MediaPickKind
+            api.pickMediaSources(allowMultipleArg, kindArg) { result: Result<List<Long>> ->
               val error = result.exceptionOrNull()
               if (error != null) {
                 reply.reply(NativeBridgePigeonUtils.wrapError(error))
@@ -729,10 +906,10 @@ interface NativeHostApi {
         }
       }
       run {
-        val channel = BasicMessageChannel<Any?>(binaryMessenger, "dev.flutter.pigeon.pii_redactor_mobile.NativeHostApi.consumePendingShareHandles$separatedMessageChannelSuffix", codec)
+        val channel = BasicMessageChannel<Any?>(binaryMessenger, "dev.flutter.pigeon.pii_redactor_mobile.CoreHostApi.consumePendingIntakeHandles$separatedMessageChannelSuffix", codec)
         if (api != null) {
           channel.setMessageHandler { _, reply ->
-            api.consumePendingShareHandles{ result: Result<List<Long>> ->
+            api.consumePendingIntakeHandles{ result: Result<List<Long>> ->
               val error = result.exceptionOrNull()
               if (error != null) {
                 reply.reply(NativeBridgePigeonUtils.wrapError(error))
@@ -747,7 +924,7 @@ interface NativeHostApi {
         }
       }
       run {
-        val channel = BasicMessageChannel<Any?>(binaryMessenger, "dev.flutter.pigeon.pii_redactor_mobile.NativeHostApi.importImageFromClipboard$separatedMessageChannelSuffix", codec)
+        val channel = BasicMessageChannel<Any?>(binaryMessenger, "dev.flutter.pigeon.pii_redactor_mobile.CoreHostApi.importImageFromClipboard$separatedMessageChannelSuffix", codec)
         if (api != null) {
           channel.setMessageHandler { _, reply ->
             api.importImageFromClipboard{ result: Result<Long?> ->
@@ -765,7 +942,7 @@ interface NativeHostApi {
         }
       }
       run {
-        val channel = BasicMessageChannel<Any?>(binaryMessenger, "dev.flutter.pigeon.pii_redactor_mobile.NativeHostApi.capturePaperDocumentInMemory$separatedMessageChannelSuffix", codec)
+        val channel = BasicMessageChannel<Any?>(binaryMessenger, "dev.flutter.pigeon.pii_redactor_mobile.CoreHostApi.capturePaperDocumentInMemory$separatedMessageChannelSuffix", codec)
         if (api != null) {
           channel.setMessageHandler { _, reply ->
             api.capturePaperDocumentInMemory{ result: Result<Long?> ->
@@ -783,7 +960,7 @@ interface NativeHostApi {
         }
       }
       run {
-        val channel = BasicMessageChannel<Any?>(binaryMessenger, "dev.flutter.pigeon.pii_redactor_mobile.NativeHostApi.authenticateForVaultReveal$separatedMessageChannelSuffix", codec)
+        val channel = BasicMessageChannel<Any?>(binaryMessenger, "dev.flutter.pigeon.pii_redactor_mobile.CoreHostApi.authenticateForVaultReveal$separatedMessageChannelSuffix", codec)
         if (api != null) {
           channel.setMessageHandler { message, reply ->
             val args = message as List<Any?>
@@ -803,7 +980,7 @@ interface NativeHostApi {
         }
       }
       run {
-        val channel = BasicMessageChannel<Any?>(binaryMessenger, "dev.flutter.pigeon.pii_redactor_mobile.NativeHostApi.probeMediaHeader$separatedMessageChannelSuffix", codec)
+        val channel = BasicMessageChannel<Any?>(binaryMessenger, "dev.flutter.pigeon.pii_redactor_mobile.CoreHostApi.probeMediaHeader$separatedMessageChannelSuffix", codec)
         if (api != null) {
           channel.setMessageHandler { message, reply ->
             val args = message as List<Any?>
@@ -823,7 +1000,7 @@ interface NativeHostApi {
         }
       }
       run {
-        val channel = BasicMessageChannel<Any?>(binaryMessenger, "dev.flutter.pigeon.pii_redactor_mobile.NativeHostApi.disposeSourceHandle$separatedMessageChannelSuffix", codec)
+        val channel = BasicMessageChannel<Any?>(binaryMessenger, "dev.flutter.pigeon.pii_redactor_mobile.CoreHostApi.disposeSourceHandle$separatedMessageChannelSuffix", codec)
         if (api != null) {
           channel.setMessageHandler { message, reply ->
             val args = message as List<Any?>
@@ -842,7 +1019,7 @@ interface NativeHostApi {
         }
       }
       run {
-        val channel = BasicMessageChannel<Any?>(binaryMessenger, "dev.flutter.pigeon.pii_redactor_mobile.NativeHostApi.decodeInferenceFrame$separatedMessageChannelSuffix", codec)
+        val channel = BasicMessageChannel<Any?>(binaryMessenger, "dev.flutter.pigeon.pii_redactor_mobile.CoreHostApi.decodeInferenceFrame$separatedMessageChannelSuffix", codec)
         if (api != null) {
           channel.setMessageHandler { message, reply ->
             val args = message as List<Any?>
@@ -863,88 +1040,7 @@ interface NativeHostApi {
         }
       }
       run {
-        val channel = BasicMessageChannel<Any?>(binaryMessenger, "dev.flutter.pigeon.pii_redactor_mobile.NativeHostApi.runOcrDet$separatedMessageChannelSuffix", codec)
-        if (api != null) {
-          channel.setMessageHandler { message, reply ->
-            val args = message as List<Any?>
-            val frameHandleArg = args[0] as Long
-            api.runOcrDet(frameHandleArg) { result: Result<DetProbMapDto> ->
-              val error = result.exceptionOrNull()
-              if (error != null) {
-                reply.reply(NativeBridgePigeonUtils.wrapError(error))
-              } else {
-                val data = result.getOrNull()
-                reply.reply(NativeBridgePigeonUtils.wrapResult(data))
-              }
-            }
-          }
-        } else {
-          channel.setMessageHandler(null)
-        }
-      }
-      run {
-        val channel = BasicMessageChannel<Any?>(binaryMessenger, "dev.flutter.pigeon.pii_redactor_mobile.NativeHostApi.cropAndRunOcrClsRec$separatedMessageChannelSuffix", codec)
-        if (api != null) {
-          channel.setMessageHandler { message, reply ->
-            val args = message as List<Any?>
-            val frameHandleArg = args[0] as Long
-            val quadsArg = args[1] as List<QuadDto>
-            api.cropAndRunOcrClsRec(frameHandleArg, quadsArg) { result: Result<List<RecTokenRawDto>> ->
-              val error = result.exceptionOrNull()
-              if (error != null) {
-                reply.reply(NativeBridgePigeonUtils.wrapError(error))
-              } else {
-                val data = result.getOrNull()
-                reply.reply(NativeBridgePigeonUtils.wrapResult(data))
-              }
-            }
-          }
-        } else {
-          channel.setMessageHandler(null)
-        }
-      }
-      run {
-        val channel = BasicMessageChannel<Any?>(binaryMessenger, "dev.flutter.pigeon.pii_redactor_mobile.NativeHostApi.runYunetFace$separatedMessageChannelSuffix", codec)
-        if (api != null) {
-          channel.setMessageHandler { message, reply ->
-            val args = message as List<Any?>
-            val frameHandleArg = args[0] as Long
-            api.runYunetFace(frameHandleArg) { result: Result<YunetRawOutputDto> ->
-              val error = result.exceptionOrNull()
-              if (error != null) {
-                reply.reply(NativeBridgePigeonUtils.wrapError(error))
-              } else {
-                val data = result.getOrNull()
-                reply.reply(NativeBridgePigeonUtils.wrapResult(data))
-              }
-            }
-          }
-        } else {
-          channel.setMessageHandler(null)
-        }
-      }
-      run {
-        val channel = BasicMessageChannel<Any?>(binaryMessenger, "dev.flutter.pigeon.pii_redactor_mobile.NativeHostApi.scanBarcodes$separatedMessageChannelSuffix", codec)
-        if (api != null) {
-          channel.setMessageHandler { message, reply ->
-            val args = message as List<Any?>
-            val frameHandleArg = args[0] as Long
-            api.scanBarcodes(frameHandleArg) { result: Result<List<NormalizedBoxDto>> ->
-              val error = result.exceptionOrNull()
-              if (error != null) {
-                reply.reply(NativeBridgePigeonUtils.wrapError(error))
-              } else {
-                val data = result.getOrNull()
-                reply.reply(NativeBridgePigeonUtils.wrapResult(data))
-              }
-            }
-          }
-        } else {
-          channel.setMessageHandler(null)
-        }
-      }
-      run {
-        val channel = BasicMessageChannel<Any?>(binaryMessenger, "dev.flutter.pigeon.pii_redactor_mobile.NativeHostApi.extractFrameProxyRgb$separatedMessageChannelSuffix", codec)
+        val channel = BasicMessageChannel<Any?>(binaryMessenger, "dev.flutter.pigeon.pii_redactor_mobile.CoreHostApi.extractFrameProxyRgb$separatedMessageChannelSuffix", codec)
         if (api != null) {
           channel.setMessageHandler { message, reply ->
             val args = message as List<Any?>
@@ -965,7 +1061,7 @@ interface NativeHostApi {
         }
       }
       run {
-        val channel = BasicMessageChannel<Any?>(binaryMessenger, "dev.flutter.pigeon.pii_redactor_mobile.NativeHostApi.releaseFrame$separatedMessageChannelSuffix", codec)
+        val channel = BasicMessageChannel<Any?>(binaryMessenger, "dev.flutter.pigeon.pii_redactor_mobile.CoreHostApi.releaseFrame$separatedMessageChannelSuffix", codec)
         if (api != null) {
           channel.setMessageHandler { message, reply ->
             val args = message as List<Any?>
@@ -984,7 +1080,7 @@ interface NativeHostApi {
         }
       }
       run {
-        val channel = BasicMessageChannel<Any?>(binaryMessenger, "dev.flutter.pigeon.pii_redactor_mobile.NativeHostApi.decodePreviewTile$separatedMessageChannelSuffix", codec)
+        val channel = BasicMessageChannel<Any?>(binaryMessenger, "dev.flutter.pigeon.pii_redactor_mobile.CoreHostApi.decodePreviewTile$separatedMessageChannelSuffix", codec)
         if (api != null) {
           channel.setMessageHandler { message, reply ->
             val args = message as List<Any?>
@@ -1005,7 +1101,7 @@ interface NativeHostApi {
         }
       }
       run {
-        val channel = BasicMessageChannel<Any?>(binaryMessenger, "dev.flutter.pigeon.pii_redactor_mobile.NativeHostApi.commitImageBurnIn$separatedMessageChannelSuffix", codec)
+        val channel = BasicMessageChannel<Any?>(binaryMessenger, "dev.flutter.pigeon.pii_redactor_mobile.CoreHostApi.commitImageBurnIn$separatedMessageChannelSuffix", codec)
         if (api != null) {
           channel.setMessageHandler { message, reply ->
             val args = message as List<Any?>
@@ -1029,7 +1125,7 @@ interface NativeHostApi {
         }
       }
       run {
-        val channel = BasicMessageChannel<Any?>(binaryMessenger, "dev.flutter.pigeon.pii_redactor_mobile.NativeHostApi.renderBurnedTileRgb$separatedMessageChannelSuffix", codec)
+        val channel = BasicMessageChannel<Any?>(binaryMessenger, "dev.flutter.pigeon.pii_redactor_mobile.CoreHostApi.renderBurnedTileRgb$separatedMessageChannelSuffix", codec)
         if (api != null) {
           channel.setMessageHandler { message, reply ->
             val args = message as List<Any?>
@@ -1052,7 +1148,7 @@ interface NativeHostApi {
         }
       }
       run {
-        val channel = BasicMessageChannel<Any?>(binaryMessenger, "dev.flutter.pigeon.pii_redactor_mobile.NativeHostApi.renderPdfPageJpegWithMasks$separatedMessageChannelSuffix", codec)
+        val channel = BasicMessageChannel<Any?>(binaryMessenger, "dev.flutter.pigeon.pii_redactor_mobile.CoreHostApi.renderPdfPageJpegWithMasks$separatedMessageChannelSuffix", codec)
         if (api != null) {
           channel.setMessageHandler { message, reply ->
             val args = message as List<Any?>
@@ -1076,7 +1172,7 @@ interface NativeHostApi {
         }
       }
       run {
-        val channel = BasicMessageChannel<Any?>(binaryMessenger, "dev.flutter.pigeon.pii_redactor_mobile.NativeHostApi.loadEncryptedVaultJson$separatedMessageChannelSuffix", codec)
+        val channel = BasicMessageChannel<Any?>(binaryMessenger, "dev.flutter.pigeon.pii_redactor_mobile.CoreHostApi.loadEncryptedVaultJson$separatedMessageChannelSuffix", codec)
         if (api != null) {
           channel.setMessageHandler { _, reply ->
             api.loadEncryptedVaultJson{ result: Result<String?> ->
@@ -1094,7 +1190,7 @@ interface NativeHostApi {
         }
       }
       run {
-        val channel = BasicMessageChannel<Any?>(binaryMessenger, "dev.flutter.pigeon.pii_redactor_mobile.NativeHostApi.saveEncryptedVaultJson$separatedMessageChannelSuffix", codec)
+        val channel = BasicMessageChannel<Any?>(binaryMessenger, "dev.flutter.pigeon.pii_redactor_mobile.CoreHostApi.saveEncryptedVaultJson$separatedMessageChannelSuffix", codec)
         if (api != null) {
           channel.setMessageHandler { message, reply ->
             val args = message as List<Any?>
@@ -1113,7 +1209,7 @@ interface NativeHostApi {
         }
       }
       run {
-        val channel = BasicMessageChannel<Any?>(binaryMessenger, "dev.flutter.pigeon.pii_redactor_mobile.NativeHostApi.resetEncryptedVault$separatedMessageChannelSuffix", codec)
+        val channel = BasicMessageChannel<Any?>(binaryMessenger, "dev.flutter.pigeon.pii_redactor_mobile.CoreHostApi.resetEncryptedVault$separatedMessageChannelSuffix", codec)
         if (api != null) {
           channel.setMessageHandler { _, reply ->
             api.resetEncryptedVault{ result: Result<Unit> ->
@@ -1130,7 +1226,85 @@ interface NativeHostApi {
         }
       }
       run {
-        val channel = BasicMessageChannel<Any?>(binaryMessenger, "dev.flutter.pigeon.pii_redactor_mobile.NativeHostApi.shareExportFiles$separatedMessageChannelSuffix", codec)
+        val channel = BasicMessageChannel<Any?>(binaryMessenger, "dev.flutter.pigeon.pii_redactor_mobile.CoreHostApi.sealVaultBackup$separatedMessageChannelSuffix", codec)
+        if (api != null) {
+          channel.setMessageHandler { message, reply ->
+            val args = message as List<Any?>
+            val plainJsonArg = args[0] as String
+            val passphraseArg = args[1] as String
+            api.sealVaultBackup(plainJsonArg, passphraseArg) { result: Result<String> ->
+              val error = result.exceptionOrNull()
+              if (error != null) {
+                reply.reply(NativeBridgePigeonUtils.wrapError(error))
+              } else {
+                val data = result.getOrNull()
+                reply.reply(NativeBridgePigeonUtils.wrapResult(data))
+              }
+            }
+          }
+        } else {
+          channel.setMessageHandler(null)
+        }
+      }
+      run {
+        val channel = BasicMessageChannel<Any?>(binaryMessenger, "dev.flutter.pigeon.pii_redactor_mobile.CoreHostApi.openVaultBackup$separatedMessageChannelSuffix", codec)
+        if (api != null) {
+          channel.setMessageHandler { message, reply ->
+            val args = message as List<Any?>
+            val envelopeJsonArg = args[0] as String
+            val passphraseArg = args[1] as String
+            api.openVaultBackup(envelopeJsonArg, passphraseArg) { result: Result<String> ->
+              val error = result.exceptionOrNull()
+              if (error != null) {
+                reply.reply(NativeBridgePigeonUtils.wrapError(error))
+              } else {
+                val data = result.getOrNull()
+                reply.reply(NativeBridgePigeonUtils.wrapResult(data))
+              }
+            }
+          }
+        } else {
+          channel.setMessageHandler(null)
+        }
+      }
+      run {
+        val channel = BasicMessageChannel<Any?>(binaryMessenger, "dev.flutter.pigeon.pii_redactor_mobile.CoreHostApi.pickAndReadVaultBackupEnvelope$separatedMessageChannelSuffix", codec)
+        if (api != null) {
+          channel.setMessageHandler { _, reply ->
+            api.pickAndReadVaultBackupEnvelope{ result: Result<String?> ->
+              val error = result.exceptionOrNull()
+              if (error != null) {
+                reply.reply(NativeBridgePigeonUtils.wrapError(error))
+              } else {
+                val data = result.getOrNull()
+                reply.reply(NativeBridgePigeonUtils.wrapResult(data))
+              }
+            }
+          }
+        } else {
+          channel.setMessageHandler(null)
+        }
+      }
+      run {
+        val channel = BasicMessageChannel<Any?>(binaryMessenger, "dev.flutter.pigeon.pii_redactor_mobile.CoreHostApi.getProvisioningStatus$separatedMessageChannelSuffix", codec)
+        if (api != null) {
+          channel.setMessageHandler { _, reply ->
+            api.getProvisioningStatus{ result: Result<ProvisioningStatusDto?> ->
+              val error = result.exceptionOrNull()
+              if (error != null) {
+                reply.reply(NativeBridgePigeonUtils.wrapError(error))
+              } else {
+                val data = result.getOrNull()
+                reply.reply(NativeBridgePigeonUtils.wrapResult(data))
+              }
+            }
+          }
+        } else {
+          channel.setMessageHandler(null)
+        }
+      }
+      run {
+        val channel = BasicMessageChannel<Any?>(binaryMessenger, "dev.flutter.pigeon.pii_redactor_mobile.CoreHostApi.shareExportFiles$separatedMessageChannelSuffix", codec)
         if (api != null) {
           channel.setMessageHandler { message, reply ->
             val args = message as List<Any?>
@@ -1150,7 +1324,7 @@ interface NativeHostApi {
         }
       }
       run {
-        val channel = BasicMessageChannel<Any?>(binaryMessenger, "dev.flutter.pigeon.pii_redactor_mobile.NativeHostApi.copyImageSensitive$separatedMessageChannelSuffix", codec)
+        val channel = BasicMessageChannel<Any?>(binaryMessenger, "dev.flutter.pigeon.pii_redactor_mobile.CoreHostApi.copyImageSensitive$separatedMessageChannelSuffix", codec)
         if (api != null) {
           channel.setMessageHandler { message, reply ->
             val args = message as List<Any?>
@@ -1169,7 +1343,7 @@ interface NativeHostApi {
         }
       }
       run {
-        val channel = BasicMessageChannel<Any?>(binaryMessenger, "dev.flutter.pigeon.pii_redactor_mobile.NativeHostApi.saveToPublicStorage$separatedMessageChannelSuffix", codec)
+        val channel = BasicMessageChannel<Any?>(binaryMessenger, "dev.flutter.pigeon.pii_redactor_mobile.CoreHostApi.saveToPublicStorage$separatedMessageChannelSuffix", codec)
         if (api != null) {
           channel.setMessageHandler { message, reply ->
             val args = message as List<Any?>
@@ -1190,7 +1364,7 @@ interface NativeHostApi {
         }
       }
       run {
-        val channel = BasicMessageChannel<Any?>(binaryMessenger, "dev.flutter.pigeon.pii_redactor_mobile.NativeHostApi.sweepExpiredCache$separatedMessageChannelSuffix", codec)
+        val channel = BasicMessageChannel<Any?>(binaryMessenger, "dev.flutter.pigeon.pii_redactor_mobile.CoreHostApi.sweepExpiredCache$separatedMessageChannelSuffix", codec)
         if (api != null) {
           channel.setMessageHandler { message, reply ->
             val args = message as List<Any?>
@@ -1210,6 +1384,186 @@ interface NativeHostApi {
           channel.setMessageHandler(null)
         }
       }
+    }
+  }
+}
+/** Generated interface from Pigeon that represents a handler of messages from Flutter. */
+interface OnnxInferenceHostApi {
+  fun runOcrDet(frameHandle: Long, callback: (Result<DetProbMapDto>) -> Unit)
+  fun cropAndRunOcrClsRec(frameHandle: Long, quads: List<QuadDto>, callback: (Result<List<RecTokenRawDto>>) -> Unit)
+  fun runYunetFace(frameHandle: Long, callback: (Result<YunetRawOutputDto>) -> Unit)
+  fun scanBarcodes(frameHandle: Long, callback: (Result<List<NormalizedBoxDto>>) -> Unit)
+
+  companion object {
+    /** The codec used by OnnxInferenceHostApi. */
+    val codec: MessageCodec<Any?> by lazy {
+      NativeBridgePigeonCodec()
+    }
+    /** Sets up an instance of `OnnxInferenceHostApi` to handle messages through the `binaryMessenger`. */
+    @JvmOverloads
+    fun setUp(binaryMessenger: BinaryMessenger, api: OnnxInferenceHostApi?, messageChannelSuffix: String = "") {
+      val separatedMessageChannelSuffix = if (messageChannelSuffix.isNotEmpty()) ".$messageChannelSuffix" else ""
+      run {
+        val channel = BasicMessageChannel<Any?>(binaryMessenger, "dev.flutter.pigeon.pii_redactor_mobile.OnnxInferenceHostApi.runOcrDet$separatedMessageChannelSuffix", codec)
+        if (api != null) {
+          channel.setMessageHandler { message, reply ->
+            val args = message as List<Any?>
+            val frameHandleArg = args[0] as Long
+            api.runOcrDet(frameHandleArg) { result: Result<DetProbMapDto> ->
+              val error = result.exceptionOrNull()
+              if (error != null) {
+                reply.reply(NativeBridgePigeonUtils.wrapError(error))
+              } else {
+                val data = result.getOrNull()
+                reply.reply(NativeBridgePigeonUtils.wrapResult(data))
+              }
+            }
+          }
+        } else {
+          channel.setMessageHandler(null)
+        }
+      }
+      run {
+        val channel = BasicMessageChannel<Any?>(binaryMessenger, "dev.flutter.pigeon.pii_redactor_mobile.OnnxInferenceHostApi.cropAndRunOcrClsRec$separatedMessageChannelSuffix", codec)
+        if (api != null) {
+          channel.setMessageHandler { message, reply ->
+            val args = message as List<Any?>
+            val frameHandleArg = args[0] as Long
+            val quadsArg = args[1] as List<QuadDto>
+            api.cropAndRunOcrClsRec(frameHandleArg, quadsArg) { result: Result<List<RecTokenRawDto>> ->
+              val error = result.exceptionOrNull()
+              if (error != null) {
+                reply.reply(NativeBridgePigeonUtils.wrapError(error))
+              } else {
+                val data = result.getOrNull()
+                reply.reply(NativeBridgePigeonUtils.wrapResult(data))
+              }
+            }
+          }
+        } else {
+          channel.setMessageHandler(null)
+        }
+      }
+      run {
+        val channel = BasicMessageChannel<Any?>(binaryMessenger, "dev.flutter.pigeon.pii_redactor_mobile.OnnxInferenceHostApi.runYunetFace$separatedMessageChannelSuffix", codec)
+        if (api != null) {
+          channel.setMessageHandler { message, reply ->
+            val args = message as List<Any?>
+            val frameHandleArg = args[0] as Long
+            api.runYunetFace(frameHandleArg) { result: Result<YunetRawOutputDto> ->
+              val error = result.exceptionOrNull()
+              if (error != null) {
+                reply.reply(NativeBridgePigeonUtils.wrapError(error))
+              } else {
+                val data = result.getOrNull()
+                reply.reply(NativeBridgePigeonUtils.wrapResult(data))
+              }
+            }
+          }
+        } else {
+          channel.setMessageHandler(null)
+        }
+      }
+      run {
+        val channel = BasicMessageChannel<Any?>(binaryMessenger, "dev.flutter.pigeon.pii_redactor_mobile.OnnxInferenceHostApi.scanBarcodes$separatedMessageChannelSuffix", codec)
+        if (api != null) {
+          channel.setMessageHandler { message, reply ->
+            val args = message as List<Any?>
+            val frameHandleArg = args[0] as Long
+            api.scanBarcodes(frameHandleArg) { result: Result<List<NormalizedBoxDto>> ->
+              val error = result.exceptionOrNull()
+              if (error != null) {
+                reply.reply(NativeBridgePigeonUtils.wrapError(error))
+              } else {
+                val data = result.getOrNull()
+                reply.reply(NativeBridgePigeonUtils.wrapResult(data))
+              }
+            }
+          }
+        } else {
+          channel.setMessageHandler(null)
+        }
+      }
+    }
+  }
+}
+/** Generated interface from Pigeon that represents a handler of messages from Flutter. */
+interface VisionInferenceHostApi {
+  fun detectFrameWithVision(frameHandle: Long, forceFast: Boolean, callback: (Result<VisionFrameResultDto>) -> Unit)
+
+  companion object {
+    /** The codec used by VisionInferenceHostApi. */
+    val codec: MessageCodec<Any?> by lazy {
+      NativeBridgePigeonCodec()
+    }
+    /** Sets up an instance of `VisionInferenceHostApi` to handle messages through the `binaryMessenger`. */
+    @JvmOverloads
+    fun setUp(binaryMessenger: BinaryMessenger, api: VisionInferenceHostApi?, messageChannelSuffix: String = "") {
+      val separatedMessageChannelSuffix = if (messageChannelSuffix.isNotEmpty()) ".$messageChannelSuffix" else ""
+      run {
+        val channel = BasicMessageChannel<Any?>(binaryMessenger, "dev.flutter.pigeon.pii_redactor_mobile.VisionInferenceHostApi.detectFrameWithVision$separatedMessageChannelSuffix", codec)
+        if (api != null) {
+          channel.setMessageHandler { message, reply ->
+            val args = message as List<Any?>
+            val frameHandleArg = args[0] as Long
+            val forceFastArg = args[1] as Boolean
+            api.detectFrameWithVision(frameHandleArg, forceFastArg) { result: Result<VisionFrameResultDto> ->
+              val error = result.exceptionOrNull()
+              if (error != null) {
+                reply.reply(NativeBridgePigeonUtils.wrapError(error))
+              } else {
+                val data = result.getOrNull()
+                reply.reply(NativeBridgePigeonUtils.wrapResult(data))
+              }
+            }
+          }
+        } else {
+          channel.setMessageHandler(null)
+        }
+      }
+    }
+  }
+}
+/** Generated class from Pigeon that represents Flutter messages that can be called from Kotlin. */
+class NativeIntakeFlutterApi(private val binaryMessenger: BinaryMessenger, private val messageChannelSuffix: String = "") {
+  companion object {
+    /** The codec used by NativeIntakeFlutterApi. */
+    val codec: MessageCodec<Any?> by lazy {
+      NativeBridgePigeonCodec()
+    }
+  }
+  fun onIncomingIntakeHandles(sourceHandlesArg: List<Long>, callback: (Result<Unit>) -> Unit)
+{
+    val separatedMessageChannelSuffix = if (messageChannelSuffix.isNotEmpty()) ".$messageChannelSuffix" else ""
+    val channelName = "dev.flutter.pigeon.pii_redactor_mobile.NativeIntakeFlutterApi.onIncomingIntakeHandles$separatedMessageChannelSuffix"
+    val channel = BasicMessageChannel<Any?>(binaryMessenger, channelName, codec)
+    channel.send(listOf(sourceHandlesArg)) {
+      if (it is List<*>) {
+        if (it.size > 1) {
+          callback(Result.failure(FlutterError(it[0] as String, it[1] as String, it[2] as String?)))
+        } else {
+          callback(Result.success(Unit))
+        }
+      } else {
+        callback(Result.failure(NativeBridgePigeonUtils.createConnectionError(channelName)))
+      } 
+    }
+  }
+  fun onIntakeError(errorCodeArg: String, callback: (Result<Unit>) -> Unit)
+{
+    val separatedMessageChannelSuffix = if (messageChannelSuffix.isNotEmpty()) ".$messageChannelSuffix" else ""
+    val channelName = "dev.flutter.pigeon.pii_redactor_mobile.NativeIntakeFlutterApi.onIntakeError$separatedMessageChannelSuffix"
+    val channel = BasicMessageChannel<Any?>(binaryMessenger, channelName, codec)
+    channel.send(listOf(errorCodeArg)) {
+      if (it is List<*>) {
+        if (it.size > 1) {
+          callback(Result.failure(FlutterError(it[0] as String, it[1] as String, it[2] as String?)))
+        } else {
+          callback(Result.success(Unit))
+        }
+      } else {
+        callback(Result.failure(NativeBridgePigeonUtils.createConnectionError(channelName)))
+      } 
     }
   }
 }

@@ -203,7 +203,13 @@ enum ErrorCode {
   errMediaCorrupt,
   errUnsupportedMime,
   errVaultDecryptFailed,
-  errExportWriteFailed;
+  errExportWriteFailed,
+  errICloudNotDownloaded,
+  errClipboardEmptyOrDenied,
+  errPhotoSaveDenied,
+  errVisionInferenceFailed,
+  errVaultBackupAuthFailed,
+  errUnknownNative;
 
   String get code => switch (this) {
     ErrorCode.errPdfEncrypted => 'ERR_PDF_ENCRYPTED',
@@ -216,6 +222,12 @@ enum ErrorCode {
     ErrorCode.errUnsupportedMime => 'ERR_UNSUPPORTED_MIME',
     ErrorCode.errVaultDecryptFailed => 'ERR_VAULT_DECRYPT_FAILED',
     ErrorCode.errExportWriteFailed => 'ERR_EXPORT_WRITE_FAILED',
+    ErrorCode.errICloudNotDownloaded => 'ERR_ICLOUD_NOT_DOWNLOADED',
+    ErrorCode.errClipboardEmptyOrDenied => 'ERR_CLIPBOARD_EMPTY_OR_DENIED',
+    ErrorCode.errPhotoSaveDenied => 'ERR_PHOTO_SAVE_DENIED',
+    ErrorCode.errVisionInferenceFailed => 'ERR_VISION_INFERENCE_FAILED',
+    ErrorCode.errVaultBackupAuthFailed => 'ERR_VAULT_BACKUP_AUTH_FAILED',
+    ErrorCode.errUnknownNative => 'ERR_UNKNOWN_NATIVE',
   };
 
   /// Preset zero-plaintext user message (never includes original filename or URI).
@@ -230,23 +242,33 @@ enum ErrorCode {
     ErrorCode.errUnsupportedMime => '不支持的文件类型，仅支持常见图片与 PDF。',
     ErrorCode.errVaultDecryptFailed => '本地加密词库校验失败，为防止漏涂已暂停自动脱敏。',
     ErrorCode.errExportWriteFailed => '导出文件写入失败，请检查设备剩余空间后重试。',
+    ErrorCode.errICloudNotDownloaded =>
+      '该文件仍在 iCloud 云端，请先在「文件」App 中下载到本地后再导入。',
+    ErrorCode.errClipboardEmptyOrDenied => '剪贴板暂无可用图片，或系统未允许本次粘贴读取。',
+    ErrorCode.errPhotoSaveDenied => '未获得相册写入权限，请在系统设置中允许「仅添加照片」后重试。',
+    ErrorCode.errVisionInferenceFailed => '本地文字与视觉识别引擎执行失败，请重试或换一张图片。',
+    ErrorCode.errVaultBackupAuthFailed => '备份口令错误或备份文件已损坏，已安全中止导入，现有词库未改动。',
+    ErrorCode.errUnknownNative => '本地处理发生未知系统错误，请重试。',
   };
 
   static ErrorCode fromNativeCode(String? raw) {
     for (final ErrorCode value in ErrorCode.values) {
       if (value.code == raw) return value;
     }
-    return ErrorCode.errMediaCorrupt;
+    return ErrorCode.errUnknownNative;
   }
 }
 
 class RedactionException implements Exception {
-  const RedactionException(this.errorCode);
+  const RedactionException(this.errorCode, {this.nativeOsStatus});
 
   final ErrorCode errorCode;
+  final int? nativeOsStatus;
 
   @override
-  String toString() => 'RedactionException(${errorCode.code})';
+  String toString() => nativeOsStatus == null
+      ? 'RedactionException(${errorCode.code})'
+      : 'RedactionException(${errorCode.code}, osStatus=$nativeOsStatus)';
 }
 
 enum SessionState {

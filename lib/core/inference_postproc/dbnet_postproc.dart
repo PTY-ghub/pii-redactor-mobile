@@ -165,8 +165,10 @@ class DbNetPostProcessor {
             ? math.min(rawD, vExtent * 0.34)
             : rawD;
 
-        final double newHalfW = obb.width * 0.5 + (uIsHorizontal ? horizD : vertD);
-        final double newHalfH = obb.height * 0.5 + (uIsHorizontal ? vertD : horizD);
+        final double newHalfW =
+            obb.width * 0.5 + (uIsHorizontal ? horizD : vertD);
+        final double newHalfH =
+            obb.height * 0.5 + (uIsHorizontal ? vertD : horizD);
         final double expandedShort = 2.0 * math.min(newHalfW, newHalfH);
         if (expandedShort < minSize + 2.0) continue;
 

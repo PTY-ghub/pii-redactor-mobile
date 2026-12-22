@@ -1,10 +1,11 @@
 import 'dart:async';
 
 import 'package:flutter/foundation.dart';
-import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'bridge/native_bridge.dart';
+import 'bridge/native_bridge.g.dart';
+import 'core/inference_backend.dart';
 import 'core/session_controller.dart';
 import 'core/types.dart';
 import 'core/vault/vault_repository.dart';
@@ -13,6 +14,19 @@ import 'ui/home_screen.dart';
 import 'ui/settings/settings_screen.dart';
 import 'ui/theme.dart';
 import 'ui/vault/vault_screen.dart';
+
+FrameInferenceBackend _createPlatformInferenceBackend(NativeHostBridge bridge) {
+  if (defaultTargetPlatform == TargetPlatform.iOS) {
+    return VisionFrameInferenceBackend(api: VisionInferenceHostApi());
+  }
+  if (defaultTargetPlatform == TargetPlatform.android) {
+    return OnnxFrameInferenceBackend(
+      api: OnnxInferenceHostApi(),
+      resolveModelsDir: () async => (await bridge.getRuntimePaths()).modelsDir,
+    );
+  }
+  return const NoopFrameInferenceBackend();
+}
 
 void main() {
   WidgetsFlutterBinding.ensureInitialized();
@@ -27,31 +41,39 @@ void main() {
   PlatformDispatcher.instance.onError = (Object error, StackTrace stack) {
     return true;
   };
-  runApp(PiiRedactorApp(bridge: PigeonNativeHostBridge()));
+  final PigeonNativeHostBridge bridge = PigeonNativeHostBridge();
+  runApp(
+    PiiRedactorApp(
+      bridge: bridge,
+      inferenceBackend: _createPlatformInferenceBackend(bridge),
+    ),
+  );
 }
 
 class PiiRedactorApp extends StatefulWidget {
-  const PiiRedactorApp({super.key, required this.bridge});
+  const PiiRedactorApp({
+    super.key,
+    required this.bridge,
+    this.inferenceBackend,
+  });
 
   final NativeHostBridge bridge;
+  final FrameInferenceBackend? inferenceBackend;
 
   @override
   State<PiiRedactorApp> createState() => _PiiRedactorAppState();
 }
 
-class _PiiRedactorAppState extends State<PiiRedactorApp> {
-  static const EventChannel _shareChannel = EventChannel(
-    'io.piiredactor.mobile/share_events',
-  );
-
+class _PiiRedactorAppState extends State<PiiRedactorApp>
+    implements NativeIntakeFlutterApi {
   late final VaultRepository _vaultRepo;
   late final RedactionSessionController _sessionController;
   late final AppLifecycleListener _lifecycleListener;
   final ValueNotifier<bool> _hideVaultPlaintext = ValueNotifier<bool>(false);
   final GlobalKey<NavigatorState> _navKey = GlobalKey<NavigatorState>();
-  StreamSubscription<dynamic>? _shareSub;
   ErrorCode? _homeError;
   String? _homeInfo;
+  bool _isPreviewOpen = false;
 
   @override
   void initState() {
@@ -60,6 +82,7 @@ class _PiiRedactorAppState extends State<PiiRedactorApp> {
     _sessionController = RedactionSessionController(
       bridge: widget.bridge,
       vaultRepository: _vaultRepo,
+      inferenceBackend: widget.inferenceBackend,
     )..addListener(_onSessionStateChanged);
 
     _lifecycleListener = AppLifecycleListener(
@@ -69,19 +92,29 @@ class _PiiRedactorAppState extends State<PiiRedactorApp> {
         _hideVaultPlaintext.value = false;
         widget.bridge
             .sweepExpiredCache(activeSessionId: _sessionController.sessionUuid)
-            .ignore();
+            .then(_sessionController.recordCacheStats)
+            .catchError((_) {});
       },
     );
 
-    // Cold-start cache sweep & pending share intake
-    widget.bridge.sweepExpiredCache().ignore();
-    _consumeColdShares();
-    _listenHotShares();
+    // Register typed Pigeon @FlutterApi intake channel before consuming cold handles.
+    try {
+      NativeIntakeFlutterApi.setUp(this);
+    } catch (_) {}
+
+    // Cold-start cache sweep & pending intake handles (sets host isFlutterIntakeReady = true).
+    widget.bridge
+        .sweepExpiredCache()
+        .then(_sessionController.recordCacheStats)
+        .catchError((_) {});
+    _consumeColdIntakeHandles();
   }
 
   @override
   void dispose() {
-    _shareSub?.cancel();
+    try {
+      NativeIntakeFlutterApi.setUp(null);
+    } catch (_) {}
     _lifecycleListener.dispose();
     _sessionController.removeListener(_onSessionStateChanged);
     _sessionController.disposeSession(silent: true);
@@ -99,34 +132,88 @@ class _PiiRedactorAppState extends State<PiiRedactorApp> {
     }
   }
 
-  Future<void> _consumeColdShares() async {
+  @override
+  void onIncomingIntakeHandles(List<int> sourceHandles) {
+    if (!mounted || sourceHandles.isEmpty) return;
+    unawaited(_handleHotIncomingHandles(sourceHandles));
+  }
+
+  @override
+  void onIntakeError(String errorCode) {
+    if (!mounted) return;
+    final ErrorCode code = ErrorCode.fromNativeCode(errorCode);
+    _sessionController.recordDiagnosticError(code);
+    setState(() => _homeError = code);
+    final BuildContext? ctx = _navKey.currentContext;
+    if (ctx != null && _isPreviewOpen) {
+      unawaited(
+        showDialog<void>(
+          context: ctx,
+          builder: (BuildContext dCtx) => AlertDialog(
+            title: const Text('导入未完成'),
+            content: Text(code.messageZh),
+            actions: <Widget>[
+              TextButton(
+                onPressed: () => Navigator.of(dCtx).pop(),
+                child: const Text('知道了'),
+              ),
+            ],
+          ),
+        ),
+      );
+    }
+  }
+
+  Future<void> _handleHotIncomingHandles(List<int> handles) async {
+    if (_isPreviewOpen && _sessionController.state == SessionState.editing) {
+      final BuildContext? ctx = _navKey.currentContext;
+      if (ctx != null) {
+        final String? choice = await showDialog<String>(
+          context: ctx,
+          barrierDismissible: false,
+          builder: (BuildContext dCtx) => AlertDialog(
+            title: const Text('收到新文件'),
+            content: const Text('当前画布仍有未导出的编辑内容，请选择如何处理新导入的文件：'),
+            actions: <Widget>[
+              TextButton(
+                onPressed: () => Navigator.of(dCtx).pop('replace'),
+                child: const Text('放弃未保存编辑并新建会话'),
+              ),
+              FilledButton(
+                onPressed: () => Navigator.of(dCtx).pop('append'),
+                child: const Text('追加到当前会话'),
+              ),
+            ],
+          ),
+        );
+        if (!mounted) return;
+        if (choice == 'append') {
+          final ErrorCode? err = await _sessionController.appendHandles(
+            handles,
+            backgroundDetection: true,
+          );
+          if (err != null && mounted) {
+            _sessionController.recordDiagnosticError(err);
+            setState(() => _homeError = err);
+          }
+          return;
+        }
+      }
+    }
+    await _startHandles(handles);
+  }
+
+  Future<void> _consumeColdIntakeHandles() async {
     try {
       final List<int> handles = await widget.bridge
-          .consumePendingShareHandles();
+          .consumePendingIntakeHandles();
       if (handles.isNotEmpty) {
         await _startHandles(handles);
       }
     } catch (_) {}
   }
 
-  void _listenHotShares() {
-    try {
-      _shareSub = _shareChannel.receiveBroadcastStream().listen((
-        dynamic event,
-      ) {
-        if (event is List) {
-          final List<int> handles = event
-              .map((dynamic e) => (e as num).toInt())
-              .toList();
-          if (handles.isNotEmpty) {
-            _startHandles(handles);
-          }
-        }
-      }, onError: (_) {});
-    } catch (_) {}
-  }
-
-  Future<void> _pickMedia() async {
+  Future<void> _pickMedia({MediaPickKind kind = MediaPickKind.any}) async {
     setState(() {
       _homeError = null;
       _homeInfo = null;
@@ -134,17 +221,23 @@ class _PiiRedactorAppState extends State<PiiRedactorApp> {
     try {
       final List<int> handles = await widget.bridge.pickMediaSources(
         allowMultiple: true,
+        kind: kind,
       );
       if (handles.isNotEmpty) {
         await _startHandles(handles);
       }
     } on RedactionException catch (e) {
+      _sessionController.recordDiagnosticError(
+        e.errorCode,
+        nativeOsStatus: e.nativeOsStatus,
+      );
       if (mounted) {
         setState(() => _homeError = e.errorCode);
       }
     } catch (_) {
+      _sessionController.recordDiagnosticError(ErrorCode.errUnknownNative);
       if (mounted) {
-        setState(() => _homeError = ErrorCode.errMediaCorrupt);
+        setState(() => _homeError = ErrorCode.errUnknownNative);
       }
     }
   }
@@ -164,12 +257,17 @@ class _PiiRedactorAppState extends State<PiiRedactorApp> {
       }
       await _startHandles(<int>[handle]);
     } on RedactionException catch (e) {
+      _sessionController.recordDiagnosticError(
+        e.errorCode,
+        nativeOsStatus: e.nativeOsStatus,
+      );
       if (mounted) {
         setState(() => _homeError = e.errorCode);
       }
     } catch (_) {
+      _sessionController.recordDiagnosticError(ErrorCode.errUnknownNative);
       if (mounted) {
-        setState(() => _homeError = ErrorCode.errMediaCorrupt);
+        setState(() => _homeError = ErrorCode.errUnknownNative);
       }
     }
   }
@@ -186,12 +284,17 @@ class _PiiRedactorAppState extends State<PiiRedactorApp> {
       }
       await _startHandles(<int>[handle]);
     } on RedactionException catch (e) {
+      _sessionController.recordDiagnosticError(
+        e.errorCode,
+        nativeOsStatus: e.nativeOsStatus,
+      );
       if (mounted) {
         setState(() => _homeError = e.errorCode);
       }
     } catch (_) {
+      _sessionController.recordDiagnosticError(ErrorCode.errUnknownNative);
       if (mounted) {
-        setState(() => _homeError = ErrorCode.errMediaCorrupt);
+        setState(() => _homeError = ErrorCode.errUnknownNative);
       }
     }
   }
@@ -204,19 +307,25 @@ class _PiiRedactorAppState extends State<PiiRedactorApp> {
     if (!mounted) return;
     if (_sessionController.state == SessionState.editing ||
         _sessionController.state == SessionState.detecting) {
-      await _navKey.currentState?.push(
-        MaterialPageRoute<void>(
-          builder: (_) => RedactionPreviewScreen(
-            controller: _sessionController,
-            bridge: widget.bridge,
-            onAppendMedia: _appendMoreMedia,
-            onClose: () async {
-              await _sessionController.disposeSession();
-              _navKey.currentState?.pop();
-            },
+      if (_isPreviewOpen) return;
+      _isPreviewOpen = true;
+      try {
+        await _navKey.currentState?.push(
+          MaterialPageRoute<void>(
+            builder: (_) => RedactionPreviewScreen(
+              controller: _sessionController,
+              bridge: widget.bridge,
+              onAppendMedia: _appendMoreMedia,
+              onClose: () async {
+                await _sessionController.disposeSession();
+                _navKey.currentState?.pop();
+              },
+            ),
           ),
-        ),
-      );
+        );
+      } finally {
+        _isPreviewOpen = false;
+      }
     }
   }
 

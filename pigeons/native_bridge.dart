@@ -6,12 +6,14 @@ import 'package:pigeon/pigeon.dart';
     dartOptions: DartOptions(),
     kotlinOut:
         'android/app/src/main/kotlin/io/piiredactor/mobile/NativeBridge.g.kt',
-    kotlinOptions: KotlinOptions(
-      package: 'io.piiredactor.mobile',
-    ),
+    kotlinOptions: KotlinOptions(package: 'io.piiredactor.mobile'),
+    swiftOut: 'ios/Runner/Bridge/NativeBridge.g.swift',
+    swiftOptions: SwiftOptions(),
     dartPackageName: 'pii_redactor_mobile',
   ),
 )
+enum MediaPickKind { any, photos, documents }
+
 class RuntimePathsDto {
   RuntimePathsDto({
     required this.modelsDir,
@@ -165,6 +167,45 @@ class NormalizedBoxDto {
   final Float64List? polygonPoints;
 }
 
+class VisionTextTokenDto {
+  VisionTextTokenDto({
+    required this.text,
+    required this.confidence,
+    required this.x0,
+    required this.y0,
+    required this.x1,
+    required this.y1,
+    required this.charBoxesFlat,
+  });
+
+  /// Dart UTF-16 length N = text.length.
+  final String text;
+  final double confidence;
+  final double x0;
+  final double y0;
+  final double x1;
+  final double y1;
+
+  /// Flattened [x0, y0, x1, y1, ...] of length 4 * text.length in frame pixels (top-left origin).
+  final Float64List charBoxesFlat;
+}
+
+class VisionFrameResultDto {
+  VisionFrameResultDto({
+    required this.tokens,
+    required this.faceBoxes,
+    required this.barcodeBoxes,
+    required this.usedFastFallback,
+    required this.elapsedMs,
+  });
+
+  final List<VisionTextTokenDto> tokens;
+  final List<NormalizedBoxDto> faceBoxes;
+  final List<NormalizedBoxDto> barcodeBoxes;
+  final bool usedFastFallback;
+  final int elapsedMs;
+}
+
 class PageJpegResultDto {
   PageJpegResultDto({
     required this.jpegBytes,
@@ -181,22 +222,36 @@ class CacheStatsDto {
   CacheStatsDto({
     required this.fileCount,
     required this.totalBytes,
+    required this.inboxRemainingCount,
   });
 
   final int fileCount;
   final int totalBytes;
+  final int inboxRemainingCount;
+}
+
+class ProvisioningStatusDto {
+  ProvisioningStatusDto({
+    required this.remainingDays,
+    required this.expirationEpochMs,
+    required this.isFreePersonalProfile,
+  });
+
+  final int remainingDays;
+  final int expirationEpochMs;
+  final bool isFreePersonalProfile;
 }
 
 @HostApi()
-abstract class NativeHostApi {
+abstract class CoreHostApi {
   @async
   RuntimePathsDto getRuntimePaths();
 
   @async
-  List<int> pickMediaSources(bool allowMultiple);
+  List<int> pickMediaSources(bool allowMultiple, MediaPickKind kind);
 
   @async
-  List<int> consumePendingShareHandles();
+  List<int> consumePendingIntakeHandles();
 
   @async
   int? importImageFromClipboard();
@@ -215,21 +270,6 @@ abstract class NativeHostApi {
 
   @async
   FrameInfoDto decodeInferenceFrame(int sourceHandle, FrameDecodeSpecDto spec);
-
-  @async
-  DetProbMapDto runOcrDet(int frameHandle);
-
-  @async
-  List<RecTokenRawDto> cropAndRunOcrClsRec(
-    int frameHandle,
-    List<QuadDto> quads,
-  );
-
-  @async
-  YunetRawOutputDto runYunetFace(int frameHandle);
-
-  @async
-  List<NormalizedBoxDto> scanBarcodes(int frameHandle);
 
   @async
   ProxyRgbDto? extractFrameProxyRgb(int frameHandle, int maxWidth);
@@ -277,6 +317,18 @@ abstract class NativeHostApi {
   void resetEncryptedVault();
 
   @async
+  String sealVaultBackup(String plainJson, String passphrase);
+
+  @async
+  String openVaultBackup(String envelopeJson, String passphrase);
+
+  @async
+  String? pickAndReadVaultBackupEnvelope();
+
+  @async
+  ProvisioningStatusDto? getProvisioningStatus();
+
+  @async
   void shareExportFiles(List<String> paths, String mimeType);
 
   @async
@@ -287,4 +339,35 @@ abstract class NativeHostApi {
 
   @async
   CacheStatsDto sweepExpiredCache(String? activeSessionId, bool forceAll);
+}
+
+@HostApi()
+abstract class OnnxInferenceHostApi {
+  @async
+  DetProbMapDto runOcrDet(int frameHandle);
+
+  @async
+  List<RecTokenRawDto> cropAndRunOcrClsRec(
+    int frameHandle,
+    List<QuadDto> quads,
+  );
+
+  @async
+  YunetRawOutputDto runYunetFace(int frameHandle);
+
+  @async
+  List<NormalizedBoxDto> scanBarcodes(int frameHandle);
+}
+
+@HostApi()
+abstract class VisionInferenceHostApi {
+  @async
+  VisionFrameResultDto detectFrameWithVision(int frameHandle, bool forceFast);
+}
+
+@FlutterApi()
+abstract class NativeIntakeFlutterApi {
+  void onIncomingIntakeHandles(List<int> sourceHandles);
+
+  void onIntakeError(String errorCode);
 }

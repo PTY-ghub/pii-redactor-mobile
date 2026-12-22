@@ -23,23 +23,25 @@ import androidx.core.app.ActivityCompat
 import androidx.core.content.ContextCompat
 import androidx.core.content.FileProvider
 import androidx.fragment.app.FragmentActivity
-import io.flutter.plugin.common.EventChannel
+import java.io.ByteArrayOutputStream
 import java.io.File
 import java.io.FileInputStream
-import java.util.concurrent.CopyOnWriteArrayList
 import java.util.concurrent.ExecutorService
 import java.util.concurrent.Executors
 
 private const val REQUEST_CODE_PICK_MEDIA = 41021
 private const val REQUEST_CODE_PAPER_CAMERA = 41022
 private const val REQUEST_CODE_CAMERA_PERM = 41023
+private const val REQUEST_CODE_PICK_VAULT_BACKUP = 41024
+private const val VAULT_BACKUP_MAX_BYTES = 2 * 1024 * 1024
 private const val CACHE_GRACE_MS = 5L * 60L * 1000L
 private const val CACHE_MAX_SESSIONS = 5
 private const val CACHE_MAX_BYTES = 100L * 1024L * 1024L
 
 class NativeBridgePlugin(
     private val activity: FragmentActivity,
-) : NativeHostApi, EventChannel.StreamHandler {
+    private val intakeFlutterApi: NativeIntakeFlutterApi,
+) : CoreHostApi, OnnxInferenceHostApi {
     private val appContext: Context = activity.applicationContext
     private val worker: ExecutorService = Executors.newSingleThreadExecutor()
     private val mainHandler = Handler(Looper.getMainLooper())
@@ -48,13 +50,16 @@ class NativeBridgePlugin(
     private val ortManager = OrtInferenceManager(appContext)
     private val vaultBridge = VaultKeystoreBridge(appContext)
 
-    private val pendingShareHandles = CopyOnWriteArrayList<Long>()
-    @Volatile
-    private var shareEventSink: EventChannel.EventSink? = null
+    private val intakeLock = Any()
+    private val pendingShareHandles = ArrayList<Long>()
+    private var isFlutterIntakeReady: Boolean = false
+
     @Volatile
     private var pendingPickCallback: ((Result<List<Long>>) -> Unit)? = null
     @Volatile
     private var pendingCameraCallback: ((Result<Long?>) -> Unit)? = null
+    @Volatile
+    private var pendingVaultBackupPickCallback: ((Result<String?>) -> Unit)? = null
 
     private fun fileProviderAuthority(): String = "${appContext.packageName}.fileprovider"
 
@@ -65,9 +70,25 @@ class NativeBridgePlugin(
             } catch (e: FlutterError) {
                 Result.failure(e)
             } catch (t: Throwable) {
-                Result.failure(FlutterError("ERR_MEDIA_CORRUPT", t.javaClass.simpleName, null))
+                Result.failure(FlutterError("ERR_UNKNOWN_NATIVE", t.javaClass.simpleName, null))
             }
             mainHandler.post { callback(result) }
+        }
+    }
+
+    private fun enqueueOrDeliverHandles(handles: List<Long>) {
+        if (handles.isEmpty()) return
+        val shouldDeliverNow: Boolean
+        synchronized(intakeLock) {
+            shouldDeliverNow = isFlutterIntakeReady
+            if (!shouldDeliverNow) {
+                pendingShareHandles.addAll(handles)
+            }
+        }
+        if (shouldDeliverNow) {
+            mainHandler.post {
+                intakeFlutterApi.onIncomingIntakeHandles(handles) {}
+            }
         }
     }
 
@@ -104,17 +125,27 @@ class NativeBridgePlugin(
                 }
             }
             if (handles.isNotEmpty()) {
-                val sink = shareEventSink
-                if (sink != null) {
-                    mainHandler.post { sink.success(handles) }
-                } else {
-                    pendingShareHandles.addAll(handles)
-                }
+                enqueueOrDeliverHandles(handles)
             }
         }
     }
 
     fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?): Boolean {
+        if (requestCode == REQUEST_CODE_PICK_VAULT_BACKUP) {
+            val cb = pendingVaultBackupPickCallback
+            pendingVaultBackupPickCallback = null
+            if (resultCode != Activity.RESULT_OK || data?.data == null) {
+                cb?.invoke(Result.success(null))
+                return true
+            }
+            val uri = data.data!!
+            if (cb != null) {
+                runBg(cb) {
+                    readVaultBackupEnvelopeFromUri(uri)
+                }
+            }
+            return true
+        }
         if (requestCode == REQUEST_CODE_PAPER_CAMERA) {
             val cb = pendingCameraCallback
             pendingCameraCallback = null
@@ -133,11 +164,11 @@ class NativeBridgePlugin(
                 }
             } else {
                 // MainActivity was recreated after low-memory kill while camera was open:
-                // deliver captured frame via pendingShareHandles so selection is never lost.
+                // deliver captured frame via intake queue so selection is never lost.
                 worker.execute {
                     try {
                         val h = mediaBridge.registerMemoryImageBytes(jpegBytes)
-                        deliverRecoveredHandles(listOf(h))
+                        enqueueOrDeliverHandles(listOf(h))
                     } catch (_: Throwable) {}
                 }
             }
@@ -179,7 +210,7 @@ class NativeBridgePlugin(
             }
         } else if (uris.isNotEmpty()) {
             // MainActivity was recreated after low-memory kill while SAF picker was open:
-            // deliver selected files via pendingShareHandles so the user never bounces back to empty Home.
+            // deliver selected files via intake queue so the user never bounces back to empty Home.
             worker.execute {
                 val handles = ArrayList<Long>(uris.size)
                 for (u in uris) {
@@ -188,33 +219,31 @@ class NativeBridgePlugin(
                     } catch (_: Throwable) {}
                 }
                 if (handles.isNotEmpty()) {
-                    deliverRecoveredHandles(handles)
+                    enqueueOrDeliverHandles(handles)
                 }
             }
         }
         return true
     }
 
-    private fun deliverRecoveredHandles(handles: List<Long>) {
-        val sink = shareEventSink
-        if (sink != null) {
-            mainHandler.post { sink.success(handles) }
-        } else {
-            pendingShareHandles.addAll(handles)
+    private fun readVaultBackupEnvelopeFromUri(uri: Uri): String {
+        val stream = appContext.contentResolver.openInputStream(uri)
+            ?: throw FlutterError("ERR_VAULT_BACKUP_AUTH_FAILED", "Cannot open backup stream", null)
+        stream.use { inp ->
+            val out = ByteArrayOutputStream()
+            val buf = ByteArray(16 * 1024)
+            var total = 0
+            while (true) {
+                val read = inp.read(buf)
+                if (read <= 0) break
+                total += read
+                if (total > VAULT_BACKUP_MAX_BYTES) {
+                    throw FlutterError("ERR_FILE_TOO_LARGE", "Vault backup exceeds 2 MB limit", null)
+                }
+                out.write(buf, 0, read)
+            }
+            return out.toByteArray().toString(Charsets.UTF_8)
         }
-    }
-
-    override fun onListen(arguments: Any?, events: EventChannel.EventSink?) {
-        shareEventSink = events
-        if (events != null && pendingShareHandles.isNotEmpty()) {
-            val drained = ArrayList(pendingShareHandles)
-            pendingShareHandles.clear()
-            mainHandler.post { events.success(drained) }
-        }
-    }
-
-    override fun onCancel(arguments: Any?) {
-        shareEventSink = null
     }
 
     override fun getRuntimePaths(callback: (Result<RuntimePathsDto>) -> Unit) {
@@ -228,15 +257,24 @@ class NativeBridgePlugin(
         }
     }
 
-    override fun pickMediaSources(allowMultiple: Boolean, callback: (Result<List<Long>>) -> Unit) {
+    override fun pickMediaSources(
+        allowMultiple: Boolean,
+        kind: MediaPickKind,
+        callback: (Result<List<Long>>) -> Unit
+    ) {
         mainHandler.post {
             // Settle any dangling previous callback cleanly so Pigeon never leaks or double-replies.
             pendingPickCallback?.invoke(Result.success(emptyList()))
             pendingPickCallback = callback
+            val mimeTypes = when (kind) {
+                MediaPickKind.PHOTOS -> arrayOf("image/*")
+                MediaPickKind.DOCUMENTS -> arrayOf("application/pdf", "image/*")
+                MediaPickKind.ANY -> arrayOf("image/*", "application/pdf")
+            }
             val intent = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
                 addCategory(Intent.CATEGORY_OPENABLE)
                 type = "*/*"
-                putExtra(Intent.EXTRA_MIME_TYPES, arrayOf("image/*", "application/pdf"))
+                putExtra(Intent.EXTRA_MIME_TYPES, mimeTypes)
                 putExtra(Intent.EXTRA_ALLOW_MULTIPLE, allowMultiple)
             }
             try {
@@ -249,9 +287,13 @@ class NativeBridgePlugin(
         }
     }
 
-    override fun consumePendingShareHandles(callback: (Result<List<Long>>) -> Unit) {
-        val drained = ArrayList(pendingShareHandles)
-        pendingShareHandles.clear()
+    override fun consumePendingIntakeHandles(callback: (Result<List<Long>>) -> Unit) {
+        val drained: List<Long>
+        synchronized(intakeLock) {
+            isFlutterIntakeReady = true
+            drained = ArrayList(pendingShareHandles)
+            pendingShareHandles.clear()
+        }
         callback(Result.success(drained))
     }
 
@@ -340,8 +382,6 @@ class NativeBridgePlugin(
 
     override fun authenticateForVaultReveal(reason: String, callback: (Result<Boolean>) -> Unit) {
         mainHandler.post {
-            // Include BIOMETRIC_WEAK so both Face Unlock (Class 2/3) and Fingerprint (Class 3) are supported,
-            // with DEVICE_CREDENTIAL (PIN/pattern/password) fallback.
             val authenticators = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
                 BiometricManager.Authenticators.BIOMETRIC_STRONG or
                     BiometricManager.Authenticators.BIOMETRIC_WEAK or
@@ -353,7 +393,6 @@ class NativeBridgePlugin(
             val bm = BiometricManager.from(appContext)
             val canAuth = bm.canAuthenticate(authenticators)
             if (canAuth != BiometricManager.BIOMETRIC_SUCCESS) {
-                // Device has no face/fingerprint or lockscreen credential configured; allow without blocking.
                 callback(Result.success(true))
                 return@post
             }
@@ -524,6 +563,44 @@ class NativeBridgePlugin(
         runBg(callback) { vaultBridge.resetVault() }
     }
 
+    override fun sealVaultBackup(
+        plainJson: String,
+        passphrase: String,
+        callback: (Result<String>) -> Unit
+    ) {
+        runBg(callback) { vaultBridge.sealVaultBackup(plainJson, passphrase) }
+    }
+
+    override fun openVaultBackup(
+        envelopeJson: String,
+        passphrase: String,
+        callback: (Result<String>) -> Unit
+    ) {
+        runBg(callback) { vaultBridge.openVaultBackup(envelopeJson, passphrase) }
+    }
+
+    override fun pickAndReadVaultBackupEnvelope(callback: (Result<String?>) -> Unit) {
+        mainHandler.post {
+            pendingVaultBackupPickCallback?.invoke(Result.success(null))
+            pendingVaultBackupPickCallback = callback
+            val intent = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
+                addCategory(Intent.CATEGORY_OPENABLE)
+                type = "*/*"
+            }
+            try {
+                @Suppress("DEPRECATION")
+                activity.startActivityForResult(intent, REQUEST_CODE_PICK_VAULT_BACKUP)
+            } catch (_: Throwable) {
+                pendingVaultBackupPickCallback = null
+                callback(Result.success(null))
+            }
+        }
+    }
+
+    override fun getProvisioningStatus(callback: (Result<ProvisioningStatusDto?>) -> Unit) {
+        callback(Result.success(null))
+    }
+
     override fun shareExportFiles(
         paths: List<String>,
         mimeType: String,
@@ -593,24 +670,24 @@ class NativeBridgePlugin(
     ) {
         runBg(callback) {
             val src = File(path)
-            val isPdf = mimeType == "application/pdf"
+            val isImage = mimeType.startsWith("image/")
             val values = ContentValues().apply {
                 put(MediaStore.MediaColumns.DISPLAY_NAME, src.name)
                 put(MediaStore.MediaColumns.MIME_TYPE, mimeType)
                 put(
                     MediaStore.MediaColumns.RELATIVE_PATH,
-                    if (isPdf) {
-                        "${Environment.DIRECTORY_DOCUMENTS}/PII-Redactor"
-                    } else {
+                    if (isImage) {
                         "${Environment.DIRECTORY_PICTURES}/PII-Redactor"
+                    } else {
+                        "${Environment.DIRECTORY_DOCUMENTS}/PII-Redactor"
                     }
                 )
                 put(MediaStore.MediaColumns.IS_PENDING, 1)
             }
-            val collection = if (isPdf) {
-                MediaStore.Files.getContentUri("external")
-            } else {
+            val collection = if (isImage) {
                 MediaStore.Images.Media.EXTERNAL_CONTENT_URI
+            } else {
+                MediaStore.Files.getContentUri("external")
             }
             val resolver = appContext.contentResolver
             val uri = resolver.insert(collection, values)
@@ -638,7 +715,11 @@ class NativeBridgePlugin(
         runBg(callback) {
             val exportsDir = File(appContext.cacheDir, "exports")
             if (!exportsDir.isDirectory) {
-                return@runBg CacheStatsDto(0L, 0L)
+                return@runBg CacheStatsDto(
+                    fileCount = 0L,
+                    totalBytes = 0L,
+                    inboxRemainingCount = 0L
+                )
             }
             val now = System.currentTimeMillis()
             val dirs = exportsDir.listFiles { f -> f.isDirectory }
@@ -676,7 +757,11 @@ class NativeBridgePlugin(
             if (forceAll) {
                 mainHandler.post { clearOwnClipboardIfMatched() }
             }
-            CacheStatsDto(fileCount = totalFiles, totalBytes = totalBytes)
+            CacheStatsDto(
+                fileCount = totalFiles,
+                totalBytes = totalBytes,
+                inboxRemainingCount = 0L
+            )
         }
     }
 

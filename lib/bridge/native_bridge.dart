@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'dart:typed_data';
 
 import 'package:flutter/services.dart';
@@ -6,11 +7,18 @@ import '../core/runtime_paths.dart';
 import '../core/types.dart';
 import 'native_bridge.g.dart';
 
+export 'native_bridge.g.dart' show MediaPickKind, ProvisioningStatusDto;
+
 class CacheStats {
-  const CacheStats({required this.fileCount, required this.totalBytes});
+  const CacheStats({
+    required this.fileCount,
+    required this.totalBytes,
+    this.inboxRemainingCount = 0,
+  });
 
   final int fileCount;
   final int totalBytes;
+  final int inboxRemainingCount;
 }
 
 class PageJpegResult {
@@ -25,11 +33,28 @@ class PageJpegResult {
   final double pageHeightPt;
 }
 
-/// Abstract host bridge allowing seamless unit/widget testing via [FakeNativeHostBridge].
+/// Extracts optional integer OSStatus from [PlatformException.details].
+int? parseNativeOsStatus(Object? details) {
+  if (details is int) return details;
+  if (details is num) return details.toInt();
+  if (details is String) return int.tryParse(details.trim());
+  if (details is Map) {
+    final Object? raw = details['osStatus'] ?? details['nativeOsStatus'];
+    if (raw is int) return raw;
+    if (raw is num) return raw.toInt();
+    if (raw is String) return int.tryParse(raw.trim());
+  }
+  return null;
+}
+
+/// Abstract shared host bridge mirroring [CoreHostApi] (zero platform inference coupling).
 abstract class NativeHostBridge {
   Future<RuntimePaths> getRuntimePaths();
-  Future<List<int>> pickMediaSources({bool allowMultiple = true});
-  Future<List<int>> consumePendingShareHandles();
+  Future<List<int>> pickMediaSources({
+    bool allowMultiple = true,
+    MediaPickKind kind = MediaPickKind.any,
+  });
+  Future<List<int>> consumePendingIntakeHandles();
   Future<int?> importImageFromClipboard();
   Future<int?> capturePaperDocumentInMemory();
   Future<bool> authenticateForVaultReveal({required String reason});
@@ -43,13 +68,6 @@ abstract class NativeHostBridge {
     int cropTop = -1,
     int cropHeight = -1,
   });
-  Future<DetProbMapDto> runOcrDet(int frameHandle);
-  Future<List<RecTokenRawDto>> cropAndRunOcrClsRec(
-    int frameHandle,
-    List<QuadDto> quads,
-  );
-  Future<YunetRawOutputDto> runYunetFace(int frameHandle);
-  Future<List<NormalizedRect>> scanBarcodes(int frameHandle);
   Future<ProxyRgbImage?> extractFrameProxyRgb(
     int frameHandle, {
     int maxWidth = 240,
@@ -95,6 +113,11 @@ abstract class NativeHostBridge {
   Future<void> saveEncryptedVaultJson(String plainJson);
   Future<void> resetEncryptedVault();
 
+  Future<String> sealVaultBackup(String plainJson, String passphrase);
+  Future<String> openVaultBackup(String envelopeJson, String passphrase);
+  Future<String?> pickAndReadVaultBackupEnvelope();
+  Future<ProvisioningStatusDto?> getProvisioningStatus();
+
   Future<void> shareExportFiles(List<String> paths, String mimeType);
   Future<void> copyImageSensitive(String path);
   Future<String> saveToPublicStorage(String path, String mimeType);
@@ -105,15 +128,18 @@ abstract class NativeHostBridge {
 }
 
 class PigeonNativeHostBridge implements NativeHostBridge {
-  PigeonNativeHostBridge([NativeHostApi? api]) : _api = api ?? NativeHostApi();
+  PigeonNativeHostBridge([CoreHostApi? api]) : _api = api ?? CoreHostApi();
 
-  final NativeHostApi _api;
+  final CoreHostApi _api;
 
   Future<T> _guard<T>(Future<T> Function() fn) async {
     try {
       return await fn();
     } on PlatformException catch (e) {
-      throw RedactionException(ErrorCode.fromNativeCode(e.code));
+      throw RedactionException(
+        ErrorCode.fromNativeCode(e.code),
+        nativeOsStatus: parseNativeOsStatus(e.details),
+      );
     }
   }
 
@@ -128,12 +154,14 @@ class PigeonNativeHostBridge implements NativeHostBridge {
   });
 
   @override
-  Future<List<int>> pickMediaSources({bool allowMultiple = true}) =>
-      _guard(() => _api.pickMediaSources(allowMultiple));
+  Future<List<int>> pickMediaSources({
+    bool allowMultiple = true,
+    MediaPickKind kind = MediaPickKind.any,
+  }) => _guard(() => _api.pickMediaSources(allowMultiple, kind));
 
   @override
-  Future<List<int>> consumePendingShareHandles() =>
-      _guard(() => _api.consumePendingShareHandles());
+  Future<List<int>> consumePendingIntakeHandles() =>
+      _guard(() => _api.consumePendingIntakeHandles());
 
   @override
   Future<int?> importImageFromClipboard() =>
@@ -187,30 +215,6 @@ class PigeonNativeHostBridge implements NativeHostBridge {
         cropHeight: cropHeight,
       ),
     ),
-  );
-
-  @override
-  Future<DetProbMapDto> runOcrDet(int frameHandle) =>
-      _guard(() => _api.runOcrDet(frameHandle));
-
-  @override
-  Future<List<RecTokenRawDto>> cropAndRunOcrClsRec(
-    int frameHandle,
-    List<QuadDto> quads,
-  ) => _guard(() => _api.cropAndRunOcrClsRec(frameHandle, quads));
-
-  @override
-  Future<YunetRawOutputDto> runYunetFace(int frameHandle) =>
-      _guard(() => _api.runYunetFace(frameHandle));
-
-  @override
-  Future<List<NormalizedRect>> scanBarcodes(int frameHandle) => _guard(
-    () async {
-      final List<NormalizedBoxDto> boxes = await _api.scanBarcodes(frameHandle);
-      return boxes
-          .map((b) => NormalizedRect(x0: b.x0, y0: b.y0, x1: b.x1, y1: b.y1))
-          .toList(growable: false);
-    },
   );
 
   @override
@@ -356,6 +360,22 @@ class PigeonNativeHostBridge implements NativeHostBridge {
       _guard(() => _api.resetEncryptedVault());
 
   @override
+  Future<String> sealVaultBackup(String plainJson, String passphrase) =>
+      _guard(() => _api.sealVaultBackup(plainJson, passphrase));
+
+  @override
+  Future<String> openVaultBackup(String envelopeJson, String passphrase) =>
+      _guard(() => _api.openVaultBackup(envelopeJson, passphrase));
+
+  @override
+  Future<String?> pickAndReadVaultBackupEnvelope() =>
+      _guard(() => _api.pickAndReadVaultBackupEnvelope());
+
+  @override
+  Future<ProvisioningStatusDto?> getProvisioningStatus() =>
+      _guard(() => _api.getProvisioningStatus());
+
+  @override
   Future<void> shareExportFiles(List<String> paths, String mimeType) =>
       _guard(() => _api.shareExportFiles(paths, mimeType));
 
@@ -376,7 +396,11 @@ class PigeonNativeHostBridge implements NativeHostBridge {
       activeSessionId,
       forceAll,
     );
-    return CacheStats(fileCount: dto.fileCount, totalBytes: dto.totalBytes);
+    return CacheStats(
+      fileCount: dto.fileCount,
+      totalBytes: dto.totalBytes,
+      inboxRemainingCount: dto.inboxRemainingCount,
+    );
   });
 }
 
@@ -393,6 +417,10 @@ class FakeNativeHostBridge implements NativeHostBridge {
   final RuntimePaths runtimePaths;
   String? storedVaultJson;
   bool failVaultDecrypt = false;
+  bool failBackupAuth = false;
+  String? nextBackupEnvelopeToPick;
+  ProvisioningStatusDto? provisioningStatus;
+  int inboxRemainingCount = 0;
   final Map<int, MediaHeader> headers = <int, MediaHeader>{};
   final Set<int> disposedHandles = <int>{};
   final List<String> sharedPaths = <String>[];
@@ -400,7 +428,8 @@ class FakeNativeHostBridge implements NativeHostBridge {
   final List<String> savedPaths = <String>[];
   int sweepCount = 0;
   List<int> nextPickedHandles = <int>[];
-  List<int> pendingShareHandles = <int>[];
+  MediaPickKind? lastPickKind;
+  List<int> pendingIntakeHandles = <int>[];
   int? nextClipboardHandle;
   int? nextCameraHandle;
   bool nextBiometricAuthResult = true;
@@ -412,8 +441,13 @@ class FakeNativeHostBridge implements NativeHostBridge {
   Future<RuntimePaths> getRuntimePaths() async => runtimePaths;
 
   @override
-  Future<List<int>> pickMediaSources({bool allowMultiple = true}) async =>
-      List<int>.from(nextPickedHandles);
+  Future<List<int>> pickMediaSources({
+    bool allowMultiple = true,
+    MediaPickKind kind = MediaPickKind.any,
+  }) async {
+    lastPickKind = kind;
+    return List<int>.from(nextPickedHandles);
+  }
 
   @override
   Future<int?> importImageFromClipboard() async => nextClipboardHandle;
@@ -428,9 +462,9 @@ class FakeNativeHostBridge implements NativeHostBridge {
   }
 
   @override
-  Future<List<int>> consumePendingShareHandles() async {
-    final List<int> out = List<int>.from(pendingShareHandles);
-    pendingShareHandles = <int>[];
+  Future<List<int>> consumePendingIntakeHandles() async {
+    final List<int> out = List<int>.from(pendingIntakeHandles);
+    pendingIntakeHandles = <int>[];
     return out;
   }
 
@@ -463,40 +497,6 @@ class FakeNativeHostBridge implements NativeHostBridge {
       height: h?.height ?? 1400,
     );
   }
-
-  @override
-  Future<DetProbMapDto> runOcrDet(int frameHandle) async {
-    return DetProbMapDto(
-      width: 32,
-      height: 32,
-      srcWidth: 1000,
-      srcHeight: 1400,
-      resizedWidth: 32,
-      resizedHeight: 32,
-      probMap: Uint8List(32 * 32),
-    );
-  }
-
-  @override
-  Future<List<RecTokenRawDto>> cropAndRunOcrClsRec(
-    int frameHandle,
-    List<QuadDto> quads,
-  ) async => const <RecTokenRawDto>[];
-
-  @override
-  Future<YunetRawOutputDto> runYunetFace(int frameHandle) async {
-    return YunetRawOutputDto(
-      inputWidth: 64,
-      inputHeight: 64,
-      srcWidth: 1000,
-      srcHeight: 1400,
-      tensorsBytes: List<Uint8List>.generate(12, (_) => Uint8List(0)),
-    );
-  }
-
-  @override
-  Future<List<NormalizedRect>> scanBarcodes(int frameHandle) async =>
-      const <NormalizedRect>[];
 
   @override
   Future<ProxyRgbImage?> extractFrameProxyRgb(
@@ -579,6 +579,50 @@ class FakeNativeHostBridge implements NativeHostBridge {
   }
 
   @override
+  Future<String> sealVaultBackup(String plainJson, String passphrase) async {
+    return jsonEncode(<String, Object?>{
+      'format': 'piivault',
+      'schema_version': 1,
+      'kdf': 'PBKDF2-HMAC-SHA256',
+      'iterations': 600000,
+      'passphrase_check': passphrase,
+      'plain_json': plainJson,
+    });
+  }
+
+  @override
+  Future<String> openVaultBackup(String envelopeJson, String passphrase) async {
+    if (failBackupAuth) {
+      throw const RedactionException(ErrorCode.errVaultBackupAuthFailed);
+    }
+    try {
+      final Object? decoded = jsonDecode(envelopeJson);
+      if (decoded is! Map<String, dynamic>) {
+        throw const RedactionException(ErrorCode.errVaultBackupAuthFailed);
+      }
+      if (decoded['format'] != 'piivault' ||
+          decoded['schema_version'] != 1 ||
+          decoded['passphrase_check'] != passphrase ||
+          decoded['plain_json'] is! String) {
+        throw const RedactionException(ErrorCode.errVaultBackupAuthFailed);
+      }
+      return decoded['plain_json'] as String;
+    } on RedactionException {
+      rethrow;
+    } catch (_) {
+      throw const RedactionException(ErrorCode.errVaultBackupAuthFailed);
+    }
+  }
+
+  @override
+  Future<String?> pickAndReadVaultBackupEnvelope() async =>
+      nextBackupEnvelopeToPick;
+
+  @override
+  Future<ProvisioningStatusDto?> getProvisioningStatus() async =>
+      provisioningStatus;
+
+  @override
   Future<void> shareExportFiles(List<String> paths, String mimeType) async {
     sharedPaths.addAll(paths);
   }
@@ -600,6 +644,10 @@ class FakeNativeHostBridge implements NativeHostBridge {
     bool forceAll = false,
   }) async {
     sweepCount++;
-    return const CacheStats(fileCount: 0, totalBytes: 0);
+    return CacheStats(
+      fileCount: 0,
+      totalBytes: 0,
+      inboxRemainingCount: inboxRemainingCount,
+    );
   }
 }

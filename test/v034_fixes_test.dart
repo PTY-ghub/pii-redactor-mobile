@@ -3,9 +3,9 @@ import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:pii_redactor_mobile/bridge/native_bridge.dart';
-import 'package:pii_redactor_mobile/bridge/native_bridge.g.dart';
 import 'package:pii_redactor_mobile/core/detectors/chat_layout_detector.dart';
 import 'package:pii_redactor_mobile/core/detectors/wordlist_detector.dart';
+import 'package:pii_redactor_mobile/core/inference_backend.dart';
 import 'package:pii_redactor_mobile/core/session_controller.dart';
 import 'package:pii_redactor_mobile/core/types.dart';
 import 'package:pii_redactor_mobile/core/vault/vault_repository.dart';
@@ -53,15 +53,7 @@ ProxyRgbImage _buildSyntheticWeChatProxy() {
   return ProxyRgbImage(width: w, height: h, rgbBytes: rgb);
 }
 
-class _DelayedDetBridge extends FakeNativeHostBridge {
-  final Completer<void> gate = Completer<void>();
-
-  @override
-  Future<DetProbMapDto> runOcrDet(int frameHandle) async {
-    await gate.future;
-    return super.runOcrDet(frameHandle);
-  }
-}
+// Uses FakeFrameInferenceBackend with a Completer gate for progressive detection testing.
 
 void main() {
   group('WordlistDetector v0.3.4 recall improvements', () {
@@ -316,7 +308,18 @@ void main() {
     test(
       'returns immediately in detecting state when backgroundDetection=true',
       () async {
-        final _DelayedDetBridge bridge = _DelayedDetBridge();
+        final FakeNativeHostBridge bridge = FakeNativeHostBridge();
+        final Completer<void> gate = Completer<void>();
+        final FakeFrameInferenceBackend backend = FakeFrameInferenceBackend(
+          onInfer: (_) async {
+            await gate.future;
+            return const FrameInferenceResult(
+              tokens: <OcrTextToken>[],
+              faceBoxes: <NormalizedRect>[],
+              barcodeBoxes: <NormalizedRect>[],
+            );
+          },
+        );
         bridge.headers[1] = const MediaHeader(
           sourceHandle: 1,
           mimeType: 'image/jpeg',
@@ -343,9 +346,10 @@ void main() {
         final RedactionSessionController ctrl = RedactionSessionController(
           bridge: bridge,
           vaultRepository: VaultRepository(bridge),
+          inferenceBackend: backend,
         );
 
-        // Must return immediately without waiting for bridge.gate!
+        // Must return immediately without waiting for gate!
         await ctrl.startSessionFromHandles(<int>[
           1,
           2,
@@ -356,7 +360,7 @@ void main() {
         expect(ctrl.detectCompletedPages, 0);
 
         // Release detection gate and verify completion.
-        bridge.gate.complete();
+        gate.complete();
         await Future<void>.delayed(const Duration(milliseconds: 80));
         expect(ctrl.state, SessionState.editing);
         expect(ctrl.isDetecting, isFalse);

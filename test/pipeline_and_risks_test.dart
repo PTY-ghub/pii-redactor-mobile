@@ -6,6 +6,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:pii_redactor_mobile/bridge/native_bridge.dart';
 import 'package:pii_redactor_mobile/bridge/native_bridge.g.dart';
 import 'package:pii_redactor_mobile/core/box_normalizer.dart';
+import 'package:pii_redactor_mobile/core/inference_backend.dart';
 import 'package:pii_redactor_mobile/core/pipeline_isolate.dart';
 import 'package:pii_redactor_mobile/core/runtime_paths.dart';
 import 'package:pii_redactor_mobile/core/session_controller.dart';
@@ -13,9 +14,7 @@ import 'package:pii_redactor_mobile/core/tiler_merger.dart';
 import 'package:pii_redactor_mobile/core/types.dart';
 import 'package:pii_redactor_mobile/core/vault/vault_repository.dart';
 
-class _RichFakeBridge extends FakeNativeHostBridge {
-  _RichFakeBridge({required super.runtimePaths});
-
+class _FakeOnnxInferenceHostApi extends OnnxInferenceHostApi {
   @override
   Future<DetProbMapDto> runOcrDet(int frameHandle) async {
     const int w = 64;
@@ -92,10 +91,12 @@ class _RichFakeBridge extends FakeNativeHostBridge {
   }
 
   @override
-  Future<List<NormalizedRect>> scanBarcodes(int frameHandle) async =>
-      const <NormalizedRect>[
-        NormalizedRect(x0: 0.7, y0: 0.7, x1: 0.9, y1: 0.9),
-      ];
+  Future<List<NormalizedBoxDto>> scanBarcodes(int frameHandle) async =>
+      <NormalizedBoxDto>[NormalizedBoxDto(x0: 0.7, y0: 0.7, x1: 0.9, y1: 0.9)];
+}
+
+class _RichFakeBridge extends FakeNativeHostBridge {
+  _RichFakeBridge({required super.runtimePaths});
 
   @override
   Future<Uint8List> renderBurnedTileRgb({
@@ -278,7 +279,13 @@ void main() {
             cacheDir: td.path,
           ),
         );
-        final DetectionPipeline pipeline = DetectionPipeline(bridge: bridge);
+        final DetectionPipeline pipeline = DetectionPipeline(
+          bridge: bridge,
+          inferenceBackend: OnnxFrameInferenceBackend(
+            api: _FakeOnnxInferenceHostApi(),
+            resolveModelsDir: () async => td.path,
+          ),
+        );
 
         // Standard image
         final PageAnalysisOutput stdOut = await pipeline.analyzePage(
@@ -474,6 +481,10 @@ void main() {
         expect(ErrorCode.fromNativeCode(code.code), code);
         expect(code.messageZh.isNotEmpty, isTrue);
       }
+      expect(
+        ErrorCode.fromNativeCode('UNKNOWN_SOMETHING'),
+        ErrorCode.errUnknownNative,
+      );
       for (final ReviewReason r in ReviewReason.values) {
         expect(r.titleZh.isNotEmpty, isTrue);
       }

@@ -15,6 +15,20 @@ PlatformException _createConnectionError(String channelName) {
   );
 }
 
+List<Object?> wrapResponse({
+  Object? result,
+  PlatformException? error,
+  bool empty = false,
+}) {
+  if (empty) {
+    return <Object?>[];
+  }
+  if (error == null) {
+    return <Object?>[result];
+  }
+  return <Object?>[error.code, error.message, error.details];
+}
+
 bool _deepEquals(Object? a, Object? b) {
   if (a is List && b is List) {
     return a.length == b.length &&
@@ -32,6 +46,8 @@ bool _deepEquals(Object? a, Object? b) {
   }
   return a == b;
 }
+
+enum MediaPickKind { any, photos, documents }
 
 class RuntimePathsDto {
   RuntimePathsDto({
@@ -587,6 +603,132 @@ class NormalizedBoxDto {
   int get hashCode => Object.hashAll(_toList());
 }
 
+class VisionTextTokenDto {
+  VisionTextTokenDto({
+    required this.text,
+    required this.confidence,
+    required this.x0,
+    required this.y0,
+    required this.x1,
+    required this.y1,
+    required this.charBoxesFlat,
+  });
+
+  /// Dart UTF-16 length N = text.length.
+  String text;
+
+  double confidence;
+
+  double x0;
+
+  double y0;
+
+  double x1;
+
+  double y1;
+
+  /// Flattened [x0, y0, x1, y1, ...] of length 4 * text.length in frame pixels (top-left origin).
+  Float64List charBoxesFlat;
+
+  List<Object?> _toList() {
+    return <Object?>[text, confidence, x0, y0, x1, y1, charBoxesFlat];
+  }
+
+  Object encode() {
+    return _toList();
+  }
+
+  static VisionTextTokenDto decode(Object result) {
+    result as List<Object?>;
+    return VisionTextTokenDto(
+      text: result[0]! as String,
+      confidence: result[1]! as double,
+      x0: result[2]! as double,
+      y0: result[3]! as double,
+      x1: result[4]! as double,
+      y1: result[5]! as double,
+      charBoxesFlat: result[6]! as Float64List,
+    );
+  }
+
+  @override
+  // ignore: avoid_equals_and_hash_code_on_mutable_classes
+  bool operator ==(Object other) {
+    if (other is! VisionTextTokenDto || other.runtimeType != runtimeType) {
+      return false;
+    }
+    if (identical(this, other)) {
+      return true;
+    }
+    return _deepEquals(encode(), other.encode());
+  }
+
+  @override
+  // ignore: avoid_equals_and_hash_code_on_mutable_classes
+  int get hashCode => Object.hashAll(_toList());
+}
+
+class VisionFrameResultDto {
+  VisionFrameResultDto({
+    required this.tokens,
+    required this.faceBoxes,
+    required this.barcodeBoxes,
+    required this.usedFastFallback,
+    required this.elapsedMs,
+  });
+
+  List<VisionTextTokenDto> tokens;
+
+  List<NormalizedBoxDto> faceBoxes;
+
+  List<NormalizedBoxDto> barcodeBoxes;
+
+  bool usedFastFallback;
+
+  int elapsedMs;
+
+  List<Object?> _toList() {
+    return <Object?>[
+      tokens,
+      faceBoxes,
+      barcodeBoxes,
+      usedFastFallback,
+      elapsedMs,
+    ];
+  }
+
+  Object encode() {
+    return _toList();
+  }
+
+  static VisionFrameResultDto decode(Object result) {
+    result as List<Object?>;
+    return VisionFrameResultDto(
+      tokens: (result[0] as List<Object?>?)!.cast<VisionTextTokenDto>(),
+      faceBoxes: (result[1] as List<Object?>?)!.cast<NormalizedBoxDto>(),
+      barcodeBoxes: (result[2] as List<Object?>?)!.cast<NormalizedBoxDto>(),
+      usedFastFallback: result[3]! as bool,
+      elapsedMs: result[4]! as int,
+    );
+  }
+
+  @override
+  // ignore: avoid_equals_and_hash_code_on_mutable_classes
+  bool operator ==(Object other) {
+    if (other is! VisionFrameResultDto || other.runtimeType != runtimeType) {
+      return false;
+    }
+    if (identical(this, other)) {
+      return true;
+    }
+    return _deepEquals(encode(), other.encode());
+  }
+
+  @override
+  // ignore: avoid_equals_and_hash_code_on_mutable_classes
+  int get hashCode => Object.hashAll(_toList());
+}
+
 class PageJpegResultDto {
   PageJpegResultDto({
     required this.jpegBytes,
@@ -635,14 +777,20 @@ class PageJpegResultDto {
 }
 
 class CacheStatsDto {
-  CacheStatsDto({required this.fileCount, required this.totalBytes});
+  CacheStatsDto({
+    required this.fileCount,
+    required this.totalBytes,
+    required this.inboxRemainingCount,
+  });
 
   int fileCount;
 
   int totalBytes;
 
+  int inboxRemainingCount;
+
   List<Object?> _toList() {
-    return <Object?>[fileCount, totalBytes];
+    return <Object?>[fileCount, totalBytes, inboxRemainingCount];
   }
 
   Object encode() {
@@ -654,6 +802,7 @@ class CacheStatsDto {
     return CacheStatsDto(
       fileCount: result[0]! as int,
       totalBytes: result[1]! as int,
+      inboxRemainingCount: result[2]! as int,
     );
   }
 
@@ -674,6 +823,53 @@ class CacheStatsDto {
   int get hashCode => Object.hashAll(_toList());
 }
 
+class ProvisioningStatusDto {
+  ProvisioningStatusDto({
+    required this.remainingDays,
+    required this.expirationEpochMs,
+    required this.isFreePersonalProfile,
+  });
+
+  int remainingDays;
+
+  int expirationEpochMs;
+
+  bool isFreePersonalProfile;
+
+  List<Object?> _toList() {
+    return <Object?>[remainingDays, expirationEpochMs, isFreePersonalProfile];
+  }
+
+  Object encode() {
+    return _toList();
+  }
+
+  static ProvisioningStatusDto decode(Object result) {
+    result as List<Object?>;
+    return ProvisioningStatusDto(
+      remainingDays: result[0]! as int,
+      expirationEpochMs: result[1]! as int,
+      isFreePersonalProfile: result[2]! as bool,
+    );
+  }
+
+  @override
+  // ignore: avoid_equals_and_hash_code_on_mutable_classes
+  bool operator ==(Object other) {
+    if (other is! ProvisioningStatusDto || other.runtimeType != runtimeType) {
+      return false;
+    }
+    if (identical(this, other)) {
+      return true;
+    }
+    return _deepEquals(encode(), other.encode());
+  }
+
+  @override
+  // ignore: avoid_equals_and_hash_code_on_mutable_classes
+  int get hashCode => Object.hashAll(_toList());
+}
+
 class _PigeonCodec extends StandardMessageCodec {
   const _PigeonCodec();
   @override
@@ -681,41 +877,53 @@ class _PigeonCodec extends StandardMessageCodec {
     if (value is int) {
       buffer.putUint8(4);
       buffer.putInt64(value);
-    } else if (value is RuntimePathsDto) {
+    } else if (value is MediaPickKind) {
       buffer.putUint8(129);
-      writeValue(buffer, value.encode());
-    } else if (value is MediaHeaderDto) {
+      writeValue(buffer, value.index);
+    } else if (value is RuntimePathsDto) {
       buffer.putUint8(130);
       writeValue(buffer, value.encode());
-    } else if (value is FrameDecodeSpecDto) {
+    } else if (value is MediaHeaderDto) {
       buffer.putUint8(131);
       writeValue(buffer, value.encode());
-    } else if (value is FrameInfoDto) {
+    } else if (value is FrameDecodeSpecDto) {
       buffer.putUint8(132);
       writeValue(buffer, value.encode());
-    } else if (value is ProxyRgbDto) {
+    } else if (value is FrameInfoDto) {
       buffer.putUint8(133);
       writeValue(buffer, value.encode());
-    } else if (value is DetProbMapDto) {
+    } else if (value is ProxyRgbDto) {
       buffer.putUint8(134);
       writeValue(buffer, value.encode());
-    } else if (value is QuadDto) {
+    } else if (value is DetProbMapDto) {
       buffer.putUint8(135);
       writeValue(buffer, value.encode());
-    } else if (value is RecTokenRawDto) {
+    } else if (value is QuadDto) {
       buffer.putUint8(136);
       writeValue(buffer, value.encode());
-    } else if (value is YunetRawOutputDto) {
+    } else if (value is RecTokenRawDto) {
       buffer.putUint8(137);
       writeValue(buffer, value.encode());
-    } else if (value is NormalizedBoxDto) {
+    } else if (value is YunetRawOutputDto) {
       buffer.putUint8(138);
       writeValue(buffer, value.encode());
-    } else if (value is PageJpegResultDto) {
+    } else if (value is NormalizedBoxDto) {
       buffer.putUint8(139);
       writeValue(buffer, value.encode());
-    } else if (value is CacheStatsDto) {
+    } else if (value is VisionTextTokenDto) {
       buffer.putUint8(140);
+      writeValue(buffer, value.encode());
+    } else if (value is VisionFrameResultDto) {
+      buffer.putUint8(141);
+      writeValue(buffer, value.encode());
+    } else if (value is PageJpegResultDto) {
+      buffer.putUint8(142);
+      writeValue(buffer, value.encode());
+    } else if (value is CacheStatsDto) {
+      buffer.putUint8(143);
+      writeValue(buffer, value.encode());
+    } else if (value is ProvisioningStatusDto) {
+      buffer.putUint8(144);
       writeValue(buffer, value.encode());
     } else {
       super.writeValue(buffer, value);
@@ -726,40 +934,49 @@ class _PigeonCodec extends StandardMessageCodec {
   Object? readValueOfType(int type, ReadBuffer buffer) {
     switch (type) {
       case 129:
-        return RuntimePathsDto.decode(readValue(buffer)!);
+        final int? value = readValue(buffer) as int?;
+        return value == null ? null : MediaPickKind.values[value];
       case 130:
-        return MediaHeaderDto.decode(readValue(buffer)!);
+        return RuntimePathsDto.decode(readValue(buffer)!);
       case 131:
-        return FrameDecodeSpecDto.decode(readValue(buffer)!);
+        return MediaHeaderDto.decode(readValue(buffer)!);
       case 132:
-        return FrameInfoDto.decode(readValue(buffer)!);
+        return FrameDecodeSpecDto.decode(readValue(buffer)!);
       case 133:
-        return ProxyRgbDto.decode(readValue(buffer)!);
+        return FrameInfoDto.decode(readValue(buffer)!);
       case 134:
-        return DetProbMapDto.decode(readValue(buffer)!);
+        return ProxyRgbDto.decode(readValue(buffer)!);
       case 135:
-        return QuadDto.decode(readValue(buffer)!);
+        return DetProbMapDto.decode(readValue(buffer)!);
       case 136:
-        return RecTokenRawDto.decode(readValue(buffer)!);
+        return QuadDto.decode(readValue(buffer)!);
       case 137:
-        return YunetRawOutputDto.decode(readValue(buffer)!);
+        return RecTokenRawDto.decode(readValue(buffer)!);
       case 138:
-        return NormalizedBoxDto.decode(readValue(buffer)!);
+        return YunetRawOutputDto.decode(readValue(buffer)!);
       case 139:
-        return PageJpegResultDto.decode(readValue(buffer)!);
+        return NormalizedBoxDto.decode(readValue(buffer)!);
       case 140:
+        return VisionTextTokenDto.decode(readValue(buffer)!);
+      case 141:
+        return VisionFrameResultDto.decode(readValue(buffer)!);
+      case 142:
+        return PageJpegResultDto.decode(readValue(buffer)!);
+      case 143:
         return CacheStatsDto.decode(readValue(buffer)!);
+      case 144:
+        return ProvisioningStatusDto.decode(readValue(buffer)!);
       default:
         return super.readValueOfType(type, buffer);
     }
   }
 }
 
-class NativeHostApi {
-  /// Constructor for [NativeHostApi].  The [binaryMessenger] named argument is
+class CoreHostApi {
+  /// Constructor for [CoreHostApi].  The [binaryMessenger] named argument is
   /// available for dependency injection.  If it is left null, the default
   /// BinaryMessenger will be used which routes to the host platform.
-  NativeHostApi({
+  CoreHostApi({
     BinaryMessenger? binaryMessenger,
     String messageChannelSuffix = '',
   }) : pigeonVar_binaryMessenger = binaryMessenger,
@@ -774,7 +991,7 @@ class NativeHostApi {
 
   Future<RuntimePathsDto> getRuntimePaths() async {
     final String pigeonVar_channelName =
-        'dev.flutter.pigeon.pii_redactor_mobile.NativeHostApi.getRuntimePaths$pigeonVar_messageChannelSuffix';
+        'dev.flutter.pigeon.pii_redactor_mobile.CoreHostApi.getRuntimePaths$pigeonVar_messageChannelSuffix';
     final BasicMessageChannel<Object?> pigeonVar_channel =
         BasicMessageChannel<Object?>(
           pigeonVar_channelName,
@@ -802,9 +1019,12 @@ class NativeHostApi {
     }
   }
 
-  Future<List<int>> pickMediaSources(bool allowMultiple) async {
+  Future<List<int>> pickMediaSources(
+    bool allowMultiple,
+    MediaPickKind kind,
+  ) async {
     final String pigeonVar_channelName =
-        'dev.flutter.pigeon.pii_redactor_mobile.NativeHostApi.pickMediaSources$pigeonVar_messageChannelSuffix';
+        'dev.flutter.pigeon.pii_redactor_mobile.CoreHostApi.pickMediaSources$pigeonVar_messageChannelSuffix';
     final BasicMessageChannel<Object?> pigeonVar_channel =
         BasicMessageChannel<Object?>(
           pigeonVar_channelName,
@@ -812,7 +1032,7 @@ class NativeHostApi {
           binaryMessenger: pigeonVar_binaryMessenger,
         );
     final Future<Object?> pigeonVar_sendFuture = pigeonVar_channel.send(
-      <Object?>[allowMultiple],
+      <Object?>[allowMultiple, kind],
     );
     final List<Object?>? pigeonVar_replyList =
         await pigeonVar_sendFuture as List<Object?>?;
@@ -834,9 +1054,9 @@ class NativeHostApi {
     }
   }
 
-  Future<List<int>> consumePendingShareHandles() async {
+  Future<List<int>> consumePendingIntakeHandles() async {
     final String pigeonVar_channelName =
-        'dev.flutter.pigeon.pii_redactor_mobile.NativeHostApi.consumePendingShareHandles$pigeonVar_messageChannelSuffix';
+        'dev.flutter.pigeon.pii_redactor_mobile.CoreHostApi.consumePendingIntakeHandles$pigeonVar_messageChannelSuffix';
     final BasicMessageChannel<Object?> pigeonVar_channel =
         BasicMessageChannel<Object?>(
           pigeonVar_channelName,
@@ -866,7 +1086,7 @@ class NativeHostApi {
 
   Future<int?> importImageFromClipboard() async {
     final String pigeonVar_channelName =
-        'dev.flutter.pigeon.pii_redactor_mobile.NativeHostApi.importImageFromClipboard$pigeonVar_messageChannelSuffix';
+        'dev.flutter.pigeon.pii_redactor_mobile.CoreHostApi.importImageFromClipboard$pigeonVar_messageChannelSuffix';
     final BasicMessageChannel<Object?> pigeonVar_channel =
         BasicMessageChannel<Object?>(
           pigeonVar_channelName,
@@ -891,7 +1111,7 @@ class NativeHostApi {
 
   Future<int?> capturePaperDocumentInMemory() async {
     final String pigeonVar_channelName =
-        'dev.flutter.pigeon.pii_redactor_mobile.NativeHostApi.capturePaperDocumentInMemory$pigeonVar_messageChannelSuffix';
+        'dev.flutter.pigeon.pii_redactor_mobile.CoreHostApi.capturePaperDocumentInMemory$pigeonVar_messageChannelSuffix';
     final BasicMessageChannel<Object?> pigeonVar_channel =
         BasicMessageChannel<Object?>(
           pigeonVar_channelName,
@@ -916,7 +1136,7 @@ class NativeHostApi {
 
   Future<bool> authenticateForVaultReveal(String reason) async {
     final String pigeonVar_channelName =
-        'dev.flutter.pigeon.pii_redactor_mobile.NativeHostApi.authenticateForVaultReveal$pigeonVar_messageChannelSuffix';
+        'dev.flutter.pigeon.pii_redactor_mobile.CoreHostApi.authenticateForVaultReveal$pigeonVar_messageChannelSuffix';
     final BasicMessageChannel<Object?> pigeonVar_channel =
         BasicMessageChannel<Object?>(
           pigeonVar_channelName,
@@ -948,7 +1168,7 @@ class NativeHostApi {
 
   Future<MediaHeaderDto> probeMediaHeader(int sourceHandle) async {
     final String pigeonVar_channelName =
-        'dev.flutter.pigeon.pii_redactor_mobile.NativeHostApi.probeMediaHeader$pigeonVar_messageChannelSuffix';
+        'dev.flutter.pigeon.pii_redactor_mobile.CoreHostApi.probeMediaHeader$pigeonVar_messageChannelSuffix';
     final BasicMessageChannel<Object?> pigeonVar_channel =
         BasicMessageChannel<Object?>(
           pigeonVar_channelName,
@@ -980,7 +1200,7 @@ class NativeHostApi {
 
   Future<void> disposeSourceHandle(int sourceHandle) async {
     final String pigeonVar_channelName =
-        'dev.flutter.pigeon.pii_redactor_mobile.NativeHostApi.disposeSourceHandle$pigeonVar_messageChannelSuffix';
+        'dev.flutter.pigeon.pii_redactor_mobile.CoreHostApi.disposeSourceHandle$pigeonVar_messageChannelSuffix';
     final BasicMessageChannel<Object?> pigeonVar_channel =
         BasicMessageChannel<Object?>(
           pigeonVar_channelName,
@@ -1010,7 +1230,7 @@ class NativeHostApi {
     FrameDecodeSpecDto spec,
   ) async {
     final String pigeonVar_channelName =
-        'dev.flutter.pigeon.pii_redactor_mobile.NativeHostApi.decodeInferenceFrame$pigeonVar_messageChannelSuffix';
+        'dev.flutter.pigeon.pii_redactor_mobile.CoreHostApi.decodeInferenceFrame$pigeonVar_messageChannelSuffix';
     final BasicMessageChannel<Object?> pigeonVar_channel =
         BasicMessageChannel<Object?>(
           pigeonVar_channelName,
@@ -1040,144 +1260,12 @@ class NativeHostApi {
     }
   }
 
-  Future<DetProbMapDto> runOcrDet(int frameHandle) async {
-    final String pigeonVar_channelName =
-        'dev.flutter.pigeon.pii_redactor_mobile.NativeHostApi.runOcrDet$pigeonVar_messageChannelSuffix';
-    final BasicMessageChannel<Object?> pigeonVar_channel =
-        BasicMessageChannel<Object?>(
-          pigeonVar_channelName,
-          pigeonChannelCodec,
-          binaryMessenger: pigeonVar_binaryMessenger,
-        );
-    final Future<Object?> pigeonVar_sendFuture = pigeonVar_channel.send(
-      <Object?>[frameHandle],
-    );
-    final List<Object?>? pigeonVar_replyList =
-        await pigeonVar_sendFuture as List<Object?>?;
-    if (pigeonVar_replyList == null) {
-      throw _createConnectionError(pigeonVar_channelName);
-    } else if (pigeonVar_replyList.length > 1) {
-      throw PlatformException(
-        code: pigeonVar_replyList[0]! as String,
-        message: pigeonVar_replyList[1] as String?,
-        details: pigeonVar_replyList[2],
-      );
-    } else if (pigeonVar_replyList[0] == null) {
-      throw PlatformException(
-        code: 'null-error',
-        message: 'Host platform returned null value for non-null return value.',
-      );
-    } else {
-      return (pigeonVar_replyList[0] as DetProbMapDto?)!;
-    }
-  }
-
-  Future<List<RecTokenRawDto>> cropAndRunOcrClsRec(
-    int frameHandle,
-    List<QuadDto> quads,
-  ) async {
-    final String pigeonVar_channelName =
-        'dev.flutter.pigeon.pii_redactor_mobile.NativeHostApi.cropAndRunOcrClsRec$pigeonVar_messageChannelSuffix';
-    final BasicMessageChannel<Object?> pigeonVar_channel =
-        BasicMessageChannel<Object?>(
-          pigeonVar_channelName,
-          pigeonChannelCodec,
-          binaryMessenger: pigeonVar_binaryMessenger,
-        );
-    final Future<Object?> pigeonVar_sendFuture = pigeonVar_channel.send(
-      <Object?>[frameHandle, quads],
-    );
-    final List<Object?>? pigeonVar_replyList =
-        await pigeonVar_sendFuture as List<Object?>?;
-    if (pigeonVar_replyList == null) {
-      throw _createConnectionError(pigeonVar_channelName);
-    } else if (pigeonVar_replyList.length > 1) {
-      throw PlatformException(
-        code: pigeonVar_replyList[0]! as String,
-        message: pigeonVar_replyList[1] as String?,
-        details: pigeonVar_replyList[2],
-      );
-    } else if (pigeonVar_replyList[0] == null) {
-      throw PlatformException(
-        code: 'null-error',
-        message: 'Host platform returned null value for non-null return value.',
-      );
-    } else {
-      return (pigeonVar_replyList[0] as List<Object?>?)!.cast<RecTokenRawDto>();
-    }
-  }
-
-  Future<YunetRawOutputDto> runYunetFace(int frameHandle) async {
-    final String pigeonVar_channelName =
-        'dev.flutter.pigeon.pii_redactor_mobile.NativeHostApi.runYunetFace$pigeonVar_messageChannelSuffix';
-    final BasicMessageChannel<Object?> pigeonVar_channel =
-        BasicMessageChannel<Object?>(
-          pigeonVar_channelName,
-          pigeonChannelCodec,
-          binaryMessenger: pigeonVar_binaryMessenger,
-        );
-    final Future<Object?> pigeonVar_sendFuture = pigeonVar_channel.send(
-      <Object?>[frameHandle],
-    );
-    final List<Object?>? pigeonVar_replyList =
-        await pigeonVar_sendFuture as List<Object?>?;
-    if (pigeonVar_replyList == null) {
-      throw _createConnectionError(pigeonVar_channelName);
-    } else if (pigeonVar_replyList.length > 1) {
-      throw PlatformException(
-        code: pigeonVar_replyList[0]! as String,
-        message: pigeonVar_replyList[1] as String?,
-        details: pigeonVar_replyList[2],
-      );
-    } else if (pigeonVar_replyList[0] == null) {
-      throw PlatformException(
-        code: 'null-error',
-        message: 'Host platform returned null value for non-null return value.',
-      );
-    } else {
-      return (pigeonVar_replyList[0] as YunetRawOutputDto?)!;
-    }
-  }
-
-  Future<List<NormalizedBoxDto>> scanBarcodes(int frameHandle) async {
-    final String pigeonVar_channelName =
-        'dev.flutter.pigeon.pii_redactor_mobile.NativeHostApi.scanBarcodes$pigeonVar_messageChannelSuffix';
-    final BasicMessageChannel<Object?> pigeonVar_channel =
-        BasicMessageChannel<Object?>(
-          pigeonVar_channelName,
-          pigeonChannelCodec,
-          binaryMessenger: pigeonVar_binaryMessenger,
-        );
-    final Future<Object?> pigeonVar_sendFuture = pigeonVar_channel.send(
-      <Object?>[frameHandle],
-    );
-    final List<Object?>? pigeonVar_replyList =
-        await pigeonVar_sendFuture as List<Object?>?;
-    if (pigeonVar_replyList == null) {
-      throw _createConnectionError(pigeonVar_channelName);
-    } else if (pigeonVar_replyList.length > 1) {
-      throw PlatformException(
-        code: pigeonVar_replyList[0]! as String,
-        message: pigeonVar_replyList[1] as String?,
-        details: pigeonVar_replyList[2],
-      );
-    } else if (pigeonVar_replyList[0] == null) {
-      throw PlatformException(
-        code: 'null-error',
-        message: 'Host platform returned null value for non-null return value.',
-      );
-    } else {
-      return (pigeonVar_replyList[0] as List<Object?>?)!
-          .cast<NormalizedBoxDto>();
-    }
-  }
-
   Future<ProxyRgbDto?> extractFrameProxyRgb(
     int frameHandle,
     int maxWidth,
   ) async {
     final String pigeonVar_channelName =
-        'dev.flutter.pigeon.pii_redactor_mobile.NativeHostApi.extractFrameProxyRgb$pigeonVar_messageChannelSuffix';
+        'dev.flutter.pigeon.pii_redactor_mobile.CoreHostApi.extractFrameProxyRgb$pigeonVar_messageChannelSuffix';
     final BasicMessageChannel<Object?> pigeonVar_channel =
         BasicMessageChannel<Object?>(
           pigeonVar_channelName,
@@ -1204,7 +1292,7 @@ class NativeHostApi {
 
   Future<void> releaseFrame(int frameHandle) async {
     final String pigeonVar_channelName =
-        'dev.flutter.pigeon.pii_redactor_mobile.NativeHostApi.releaseFrame$pigeonVar_messageChannelSuffix';
+        'dev.flutter.pigeon.pii_redactor_mobile.CoreHostApi.releaseFrame$pigeonVar_messageChannelSuffix';
     final BasicMessageChannel<Object?> pigeonVar_channel =
         BasicMessageChannel<Object?>(
           pigeonVar_channelName,
@@ -1234,7 +1322,7 @@ class NativeHostApi {
     FrameDecodeSpecDto spec,
   ) async {
     final String pigeonVar_channelName =
-        'dev.flutter.pigeon.pii_redactor_mobile.NativeHostApi.decodePreviewTile$pigeonVar_messageChannelSuffix';
+        'dev.flutter.pigeon.pii_redactor_mobile.CoreHostApi.decodePreviewTile$pigeonVar_messageChannelSuffix';
     final BasicMessageChannel<Object?> pigeonVar_channel =
         BasicMessageChannel<Object?>(
           pigeonVar_channelName,
@@ -1273,7 +1361,7 @@ class NativeHostApi {
     bool asPng,
   ) async {
     final String pigeonVar_channelName =
-        'dev.flutter.pigeon.pii_redactor_mobile.NativeHostApi.commitImageBurnIn$pigeonVar_messageChannelSuffix';
+        'dev.flutter.pigeon.pii_redactor_mobile.CoreHostApi.commitImageBurnIn$pigeonVar_messageChannelSuffix';
     final BasicMessageChannel<Object?> pigeonVar_channel =
         BasicMessageChannel<Object?>(
           pigeonVar_channelName,
@@ -1305,7 +1393,7 @@ class NativeHostApi {
     List<NormalizedBoxDto> masks,
   ) async {
     final String pigeonVar_channelName =
-        'dev.flutter.pigeon.pii_redactor_mobile.NativeHostApi.renderBurnedTileRgb$pigeonVar_messageChannelSuffix';
+        'dev.flutter.pigeon.pii_redactor_mobile.CoreHostApi.renderBurnedTileRgb$pigeonVar_messageChannelSuffix';
     final BasicMessageChannel<Object?> pigeonVar_channel =
         BasicMessageChannel<Object?>(
           pigeonVar_channelName,
@@ -1343,7 +1431,7 @@ class NativeHostApi {
     int jpegQuality,
   ) async {
     final String pigeonVar_channelName =
-        'dev.flutter.pigeon.pii_redactor_mobile.NativeHostApi.renderPdfPageJpegWithMasks$pigeonVar_messageChannelSuffix';
+        'dev.flutter.pigeon.pii_redactor_mobile.CoreHostApi.renderPdfPageJpegWithMasks$pigeonVar_messageChannelSuffix';
     final BasicMessageChannel<Object?> pigeonVar_channel =
         BasicMessageChannel<Object?>(
           pigeonVar_channelName,
@@ -1375,7 +1463,7 @@ class NativeHostApi {
 
   Future<String?> loadEncryptedVaultJson() async {
     final String pigeonVar_channelName =
-        'dev.flutter.pigeon.pii_redactor_mobile.NativeHostApi.loadEncryptedVaultJson$pigeonVar_messageChannelSuffix';
+        'dev.flutter.pigeon.pii_redactor_mobile.CoreHostApi.loadEncryptedVaultJson$pigeonVar_messageChannelSuffix';
     final BasicMessageChannel<Object?> pigeonVar_channel =
         BasicMessageChannel<Object?>(
           pigeonVar_channelName,
@@ -1400,7 +1488,7 @@ class NativeHostApi {
 
   Future<void> saveEncryptedVaultJson(String plainJson) async {
     final String pigeonVar_channelName =
-        'dev.flutter.pigeon.pii_redactor_mobile.NativeHostApi.saveEncryptedVaultJson$pigeonVar_messageChannelSuffix';
+        'dev.flutter.pigeon.pii_redactor_mobile.CoreHostApi.saveEncryptedVaultJson$pigeonVar_messageChannelSuffix';
     final BasicMessageChannel<Object?> pigeonVar_channel =
         BasicMessageChannel<Object?>(
           pigeonVar_channelName,
@@ -1427,7 +1515,7 @@ class NativeHostApi {
 
   Future<void> resetEncryptedVault() async {
     final String pigeonVar_channelName =
-        'dev.flutter.pigeon.pii_redactor_mobile.NativeHostApi.resetEncryptedVault$pigeonVar_messageChannelSuffix';
+        'dev.flutter.pigeon.pii_redactor_mobile.CoreHostApi.resetEncryptedVault$pigeonVar_messageChannelSuffix';
     final BasicMessageChannel<Object?> pigeonVar_channel =
         BasicMessageChannel<Object?>(
           pigeonVar_channelName,
@@ -1450,9 +1538,123 @@ class NativeHostApi {
     }
   }
 
+  Future<String> sealVaultBackup(String plainJson, String passphrase) async {
+    final String pigeonVar_channelName =
+        'dev.flutter.pigeon.pii_redactor_mobile.CoreHostApi.sealVaultBackup$pigeonVar_messageChannelSuffix';
+    final BasicMessageChannel<Object?> pigeonVar_channel =
+        BasicMessageChannel<Object?>(
+          pigeonVar_channelName,
+          pigeonChannelCodec,
+          binaryMessenger: pigeonVar_binaryMessenger,
+        );
+    final Future<Object?> pigeonVar_sendFuture = pigeonVar_channel.send(
+      <Object?>[plainJson, passphrase],
+    );
+    final List<Object?>? pigeonVar_replyList =
+        await pigeonVar_sendFuture as List<Object?>?;
+    if (pigeonVar_replyList == null) {
+      throw _createConnectionError(pigeonVar_channelName);
+    } else if (pigeonVar_replyList.length > 1) {
+      throw PlatformException(
+        code: pigeonVar_replyList[0]! as String,
+        message: pigeonVar_replyList[1] as String?,
+        details: pigeonVar_replyList[2],
+      );
+    } else if (pigeonVar_replyList[0] == null) {
+      throw PlatformException(
+        code: 'null-error',
+        message: 'Host platform returned null value for non-null return value.',
+      );
+    } else {
+      return (pigeonVar_replyList[0] as String?)!;
+    }
+  }
+
+  Future<String> openVaultBackup(String envelopeJson, String passphrase) async {
+    final String pigeonVar_channelName =
+        'dev.flutter.pigeon.pii_redactor_mobile.CoreHostApi.openVaultBackup$pigeonVar_messageChannelSuffix';
+    final BasicMessageChannel<Object?> pigeonVar_channel =
+        BasicMessageChannel<Object?>(
+          pigeonVar_channelName,
+          pigeonChannelCodec,
+          binaryMessenger: pigeonVar_binaryMessenger,
+        );
+    final Future<Object?> pigeonVar_sendFuture = pigeonVar_channel.send(
+      <Object?>[envelopeJson, passphrase],
+    );
+    final List<Object?>? pigeonVar_replyList =
+        await pigeonVar_sendFuture as List<Object?>?;
+    if (pigeonVar_replyList == null) {
+      throw _createConnectionError(pigeonVar_channelName);
+    } else if (pigeonVar_replyList.length > 1) {
+      throw PlatformException(
+        code: pigeonVar_replyList[0]! as String,
+        message: pigeonVar_replyList[1] as String?,
+        details: pigeonVar_replyList[2],
+      );
+    } else if (pigeonVar_replyList[0] == null) {
+      throw PlatformException(
+        code: 'null-error',
+        message: 'Host platform returned null value for non-null return value.',
+      );
+    } else {
+      return (pigeonVar_replyList[0] as String?)!;
+    }
+  }
+
+  Future<String?> pickAndReadVaultBackupEnvelope() async {
+    final String pigeonVar_channelName =
+        'dev.flutter.pigeon.pii_redactor_mobile.CoreHostApi.pickAndReadVaultBackupEnvelope$pigeonVar_messageChannelSuffix';
+    final BasicMessageChannel<Object?> pigeonVar_channel =
+        BasicMessageChannel<Object?>(
+          pigeonVar_channelName,
+          pigeonChannelCodec,
+          binaryMessenger: pigeonVar_binaryMessenger,
+        );
+    final Future<Object?> pigeonVar_sendFuture = pigeonVar_channel.send(null);
+    final List<Object?>? pigeonVar_replyList =
+        await pigeonVar_sendFuture as List<Object?>?;
+    if (pigeonVar_replyList == null) {
+      throw _createConnectionError(pigeonVar_channelName);
+    } else if (pigeonVar_replyList.length > 1) {
+      throw PlatformException(
+        code: pigeonVar_replyList[0]! as String,
+        message: pigeonVar_replyList[1] as String?,
+        details: pigeonVar_replyList[2],
+      );
+    } else {
+      return (pigeonVar_replyList[0] as String?);
+    }
+  }
+
+  Future<ProvisioningStatusDto?> getProvisioningStatus() async {
+    final String pigeonVar_channelName =
+        'dev.flutter.pigeon.pii_redactor_mobile.CoreHostApi.getProvisioningStatus$pigeonVar_messageChannelSuffix';
+    final BasicMessageChannel<Object?> pigeonVar_channel =
+        BasicMessageChannel<Object?>(
+          pigeonVar_channelName,
+          pigeonChannelCodec,
+          binaryMessenger: pigeonVar_binaryMessenger,
+        );
+    final Future<Object?> pigeonVar_sendFuture = pigeonVar_channel.send(null);
+    final List<Object?>? pigeonVar_replyList =
+        await pigeonVar_sendFuture as List<Object?>?;
+    if (pigeonVar_replyList == null) {
+      throw _createConnectionError(pigeonVar_channelName);
+    } else if (pigeonVar_replyList.length > 1) {
+      throw PlatformException(
+        code: pigeonVar_replyList[0]! as String,
+        message: pigeonVar_replyList[1] as String?,
+        details: pigeonVar_replyList[2],
+      );
+    } else {
+      return (pigeonVar_replyList[0] as ProvisioningStatusDto?);
+    }
+  }
+
   Future<void> shareExportFiles(List<String> paths, String mimeType) async {
     final String pigeonVar_channelName =
-        'dev.flutter.pigeon.pii_redactor_mobile.NativeHostApi.shareExportFiles$pigeonVar_messageChannelSuffix';
+        'dev.flutter.pigeon.pii_redactor_mobile.CoreHostApi.shareExportFiles$pigeonVar_messageChannelSuffix';
     final BasicMessageChannel<Object?> pigeonVar_channel =
         BasicMessageChannel<Object?>(
           pigeonVar_channelName,
@@ -1479,7 +1681,7 @@ class NativeHostApi {
 
   Future<void> copyImageSensitive(String path) async {
     final String pigeonVar_channelName =
-        'dev.flutter.pigeon.pii_redactor_mobile.NativeHostApi.copyImageSensitive$pigeonVar_messageChannelSuffix';
+        'dev.flutter.pigeon.pii_redactor_mobile.CoreHostApi.copyImageSensitive$pigeonVar_messageChannelSuffix';
     final BasicMessageChannel<Object?> pigeonVar_channel =
         BasicMessageChannel<Object?>(
           pigeonVar_channelName,
@@ -1506,7 +1708,7 @@ class NativeHostApi {
 
   Future<String> saveToPublicStorage(String path, String mimeType) async {
     final String pigeonVar_channelName =
-        'dev.flutter.pigeon.pii_redactor_mobile.NativeHostApi.saveToPublicStorage$pigeonVar_messageChannelSuffix';
+        'dev.flutter.pigeon.pii_redactor_mobile.CoreHostApi.saveToPublicStorage$pigeonVar_messageChannelSuffix';
     final BasicMessageChannel<Object?> pigeonVar_channel =
         BasicMessageChannel<Object?>(
           pigeonVar_channelName,
@@ -1541,7 +1743,7 @@ class NativeHostApi {
     bool forceAll,
   ) async {
     final String pigeonVar_channelName =
-        'dev.flutter.pigeon.pii_redactor_mobile.NativeHostApi.sweepExpiredCache$pigeonVar_messageChannelSuffix';
+        'dev.flutter.pigeon.pii_redactor_mobile.CoreHostApi.sweepExpiredCache$pigeonVar_messageChannelSuffix';
     final BasicMessageChannel<Object?> pigeonVar_channel =
         BasicMessageChannel<Object?>(
           pigeonVar_channelName,
@@ -1568,6 +1770,296 @@ class NativeHostApi {
       );
     } else {
       return (pigeonVar_replyList[0] as CacheStatsDto?)!;
+    }
+  }
+}
+
+class OnnxInferenceHostApi {
+  /// Constructor for [OnnxInferenceHostApi].  The [binaryMessenger] named argument is
+  /// available for dependency injection.  If it is left null, the default
+  /// BinaryMessenger will be used which routes to the host platform.
+  OnnxInferenceHostApi({
+    BinaryMessenger? binaryMessenger,
+    String messageChannelSuffix = '',
+  }) : pigeonVar_binaryMessenger = binaryMessenger,
+       pigeonVar_messageChannelSuffix = messageChannelSuffix.isNotEmpty
+           ? '.$messageChannelSuffix'
+           : '';
+  final BinaryMessenger? pigeonVar_binaryMessenger;
+
+  static const MessageCodec<Object?> pigeonChannelCodec = _PigeonCodec();
+
+  final String pigeonVar_messageChannelSuffix;
+
+  Future<DetProbMapDto> runOcrDet(int frameHandle) async {
+    final String pigeonVar_channelName =
+        'dev.flutter.pigeon.pii_redactor_mobile.OnnxInferenceHostApi.runOcrDet$pigeonVar_messageChannelSuffix';
+    final BasicMessageChannel<Object?> pigeonVar_channel =
+        BasicMessageChannel<Object?>(
+          pigeonVar_channelName,
+          pigeonChannelCodec,
+          binaryMessenger: pigeonVar_binaryMessenger,
+        );
+    final Future<Object?> pigeonVar_sendFuture = pigeonVar_channel.send(
+      <Object?>[frameHandle],
+    );
+    final List<Object?>? pigeonVar_replyList =
+        await pigeonVar_sendFuture as List<Object?>?;
+    if (pigeonVar_replyList == null) {
+      throw _createConnectionError(pigeonVar_channelName);
+    } else if (pigeonVar_replyList.length > 1) {
+      throw PlatformException(
+        code: pigeonVar_replyList[0]! as String,
+        message: pigeonVar_replyList[1] as String?,
+        details: pigeonVar_replyList[2],
+      );
+    } else if (pigeonVar_replyList[0] == null) {
+      throw PlatformException(
+        code: 'null-error',
+        message: 'Host platform returned null value for non-null return value.',
+      );
+    } else {
+      return (pigeonVar_replyList[0] as DetProbMapDto?)!;
+    }
+  }
+
+  Future<List<RecTokenRawDto>> cropAndRunOcrClsRec(
+    int frameHandle,
+    List<QuadDto> quads,
+  ) async {
+    final String pigeonVar_channelName =
+        'dev.flutter.pigeon.pii_redactor_mobile.OnnxInferenceHostApi.cropAndRunOcrClsRec$pigeonVar_messageChannelSuffix';
+    final BasicMessageChannel<Object?> pigeonVar_channel =
+        BasicMessageChannel<Object?>(
+          pigeonVar_channelName,
+          pigeonChannelCodec,
+          binaryMessenger: pigeonVar_binaryMessenger,
+        );
+    final Future<Object?> pigeonVar_sendFuture = pigeonVar_channel.send(
+      <Object?>[frameHandle, quads],
+    );
+    final List<Object?>? pigeonVar_replyList =
+        await pigeonVar_sendFuture as List<Object?>?;
+    if (pigeonVar_replyList == null) {
+      throw _createConnectionError(pigeonVar_channelName);
+    } else if (pigeonVar_replyList.length > 1) {
+      throw PlatformException(
+        code: pigeonVar_replyList[0]! as String,
+        message: pigeonVar_replyList[1] as String?,
+        details: pigeonVar_replyList[2],
+      );
+    } else if (pigeonVar_replyList[0] == null) {
+      throw PlatformException(
+        code: 'null-error',
+        message: 'Host platform returned null value for non-null return value.',
+      );
+    } else {
+      return (pigeonVar_replyList[0] as List<Object?>?)!.cast<RecTokenRawDto>();
+    }
+  }
+
+  Future<YunetRawOutputDto> runYunetFace(int frameHandle) async {
+    final String pigeonVar_channelName =
+        'dev.flutter.pigeon.pii_redactor_mobile.OnnxInferenceHostApi.runYunetFace$pigeonVar_messageChannelSuffix';
+    final BasicMessageChannel<Object?> pigeonVar_channel =
+        BasicMessageChannel<Object?>(
+          pigeonVar_channelName,
+          pigeonChannelCodec,
+          binaryMessenger: pigeonVar_binaryMessenger,
+        );
+    final Future<Object?> pigeonVar_sendFuture = pigeonVar_channel.send(
+      <Object?>[frameHandle],
+    );
+    final List<Object?>? pigeonVar_replyList =
+        await pigeonVar_sendFuture as List<Object?>?;
+    if (pigeonVar_replyList == null) {
+      throw _createConnectionError(pigeonVar_channelName);
+    } else if (pigeonVar_replyList.length > 1) {
+      throw PlatformException(
+        code: pigeonVar_replyList[0]! as String,
+        message: pigeonVar_replyList[1] as String?,
+        details: pigeonVar_replyList[2],
+      );
+    } else if (pigeonVar_replyList[0] == null) {
+      throw PlatformException(
+        code: 'null-error',
+        message: 'Host platform returned null value for non-null return value.',
+      );
+    } else {
+      return (pigeonVar_replyList[0] as YunetRawOutputDto?)!;
+    }
+  }
+
+  Future<List<NormalizedBoxDto>> scanBarcodes(int frameHandle) async {
+    final String pigeonVar_channelName =
+        'dev.flutter.pigeon.pii_redactor_mobile.OnnxInferenceHostApi.scanBarcodes$pigeonVar_messageChannelSuffix';
+    final BasicMessageChannel<Object?> pigeonVar_channel =
+        BasicMessageChannel<Object?>(
+          pigeonVar_channelName,
+          pigeonChannelCodec,
+          binaryMessenger: pigeonVar_binaryMessenger,
+        );
+    final Future<Object?> pigeonVar_sendFuture = pigeonVar_channel.send(
+      <Object?>[frameHandle],
+    );
+    final List<Object?>? pigeonVar_replyList =
+        await pigeonVar_sendFuture as List<Object?>?;
+    if (pigeonVar_replyList == null) {
+      throw _createConnectionError(pigeonVar_channelName);
+    } else if (pigeonVar_replyList.length > 1) {
+      throw PlatformException(
+        code: pigeonVar_replyList[0]! as String,
+        message: pigeonVar_replyList[1] as String?,
+        details: pigeonVar_replyList[2],
+      );
+    } else if (pigeonVar_replyList[0] == null) {
+      throw PlatformException(
+        code: 'null-error',
+        message: 'Host platform returned null value for non-null return value.',
+      );
+    } else {
+      return (pigeonVar_replyList[0] as List<Object?>?)!
+          .cast<NormalizedBoxDto>();
+    }
+  }
+}
+
+class VisionInferenceHostApi {
+  /// Constructor for [VisionInferenceHostApi].  The [binaryMessenger] named argument is
+  /// available for dependency injection.  If it is left null, the default
+  /// BinaryMessenger will be used which routes to the host platform.
+  VisionInferenceHostApi({
+    BinaryMessenger? binaryMessenger,
+    String messageChannelSuffix = '',
+  }) : pigeonVar_binaryMessenger = binaryMessenger,
+       pigeonVar_messageChannelSuffix = messageChannelSuffix.isNotEmpty
+           ? '.$messageChannelSuffix'
+           : '';
+  final BinaryMessenger? pigeonVar_binaryMessenger;
+
+  static const MessageCodec<Object?> pigeonChannelCodec = _PigeonCodec();
+
+  final String pigeonVar_messageChannelSuffix;
+
+  Future<VisionFrameResultDto> detectFrameWithVision(
+    int frameHandle,
+    bool forceFast,
+  ) async {
+    final String pigeonVar_channelName =
+        'dev.flutter.pigeon.pii_redactor_mobile.VisionInferenceHostApi.detectFrameWithVision$pigeonVar_messageChannelSuffix';
+    final BasicMessageChannel<Object?> pigeonVar_channel =
+        BasicMessageChannel<Object?>(
+          pigeonVar_channelName,
+          pigeonChannelCodec,
+          binaryMessenger: pigeonVar_binaryMessenger,
+        );
+    final Future<Object?> pigeonVar_sendFuture = pigeonVar_channel.send(
+      <Object?>[frameHandle, forceFast],
+    );
+    final List<Object?>? pigeonVar_replyList =
+        await pigeonVar_sendFuture as List<Object?>?;
+    if (pigeonVar_replyList == null) {
+      throw _createConnectionError(pigeonVar_channelName);
+    } else if (pigeonVar_replyList.length > 1) {
+      throw PlatformException(
+        code: pigeonVar_replyList[0]! as String,
+        message: pigeonVar_replyList[1] as String?,
+        details: pigeonVar_replyList[2],
+      );
+    } else if (pigeonVar_replyList[0] == null) {
+      throw PlatformException(
+        code: 'null-error',
+        message: 'Host platform returned null value for non-null return value.',
+      );
+    } else {
+      return (pigeonVar_replyList[0] as VisionFrameResultDto?)!;
+    }
+  }
+}
+
+abstract class NativeIntakeFlutterApi {
+  static const MessageCodec<Object?> pigeonChannelCodec = _PigeonCodec();
+
+  void onIncomingIntakeHandles(List<int> sourceHandles);
+
+  void onIntakeError(String errorCode);
+
+  static void setUp(
+    NativeIntakeFlutterApi? api, {
+    BinaryMessenger? binaryMessenger,
+    String messageChannelSuffix = '',
+  }) {
+    messageChannelSuffix = messageChannelSuffix.isNotEmpty
+        ? '.$messageChannelSuffix'
+        : '';
+    {
+      final BasicMessageChannel<Object?>
+      pigeonVar_channel = BasicMessageChannel<Object?>(
+        'dev.flutter.pigeon.pii_redactor_mobile.NativeIntakeFlutterApi.onIncomingIntakeHandles$messageChannelSuffix',
+        pigeonChannelCodec,
+        binaryMessenger: binaryMessenger,
+      );
+      if (api == null) {
+        pigeonVar_channel.setMessageHandler(null);
+      } else {
+        pigeonVar_channel.setMessageHandler((Object? message) async {
+          assert(
+            message != null,
+            'Argument for dev.flutter.pigeon.pii_redactor_mobile.NativeIntakeFlutterApi.onIncomingIntakeHandles was null.',
+          );
+          final List<Object?> args = (message as List<Object?>?)!;
+          final List<int>? arg_sourceHandles = (args[0] as List<Object?>?)
+              ?.cast<int>();
+          assert(
+            arg_sourceHandles != null,
+            'Argument for dev.flutter.pigeon.pii_redactor_mobile.NativeIntakeFlutterApi.onIncomingIntakeHandles was null, expected non-null List<int>.',
+          );
+          try {
+            api.onIncomingIntakeHandles(arg_sourceHandles!);
+            return wrapResponse(empty: true);
+          } on PlatformException catch (e) {
+            return wrapResponse(error: e);
+          } catch (e) {
+            return wrapResponse(
+              error: PlatformException(code: 'error', message: e.toString()),
+            );
+          }
+        });
+      }
+    }
+    {
+      final BasicMessageChannel<Object?>
+      pigeonVar_channel = BasicMessageChannel<Object?>(
+        'dev.flutter.pigeon.pii_redactor_mobile.NativeIntakeFlutterApi.onIntakeError$messageChannelSuffix',
+        pigeonChannelCodec,
+        binaryMessenger: binaryMessenger,
+      );
+      if (api == null) {
+        pigeonVar_channel.setMessageHandler(null);
+      } else {
+        pigeonVar_channel.setMessageHandler((Object? message) async {
+          assert(
+            message != null,
+            'Argument for dev.flutter.pigeon.pii_redactor_mobile.NativeIntakeFlutterApi.onIntakeError was null.',
+          );
+          final List<Object?> args = (message as List<Object?>?)!;
+          final String? arg_errorCode = (args[0] as String?);
+          assert(
+            arg_errorCode != null,
+            'Argument for dev.flutter.pigeon.pii_redactor_mobile.NativeIntakeFlutterApi.onIntakeError was null, expected non-null String.',
+          );
+          try {
+            api.onIntakeError(arg_errorCode!);
+            return wrapResponse(empty: true);
+          } on PlatformException catch (e) {
+            return wrapResponse(error: e);
+          } catch (e) {
+            return wrapResponse(
+              error: PlatformException(code: 'error', message: e.toString()),
+            );
+          }
+        });
+      }
     }
   }
 }
