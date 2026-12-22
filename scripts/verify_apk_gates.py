@@ -25,7 +25,7 @@ import zipfile
 from pathlib import Path
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
-MANIFEST_PATH = REPO_ROOT / "assets" / "models" / "manifest.json"
+MANIFEST_PATH = REPO_ROOT / "android" / "app" / "src" / "main" / "assets" / "models" / "manifest.json"
 MAX_APK_BYTES = 65 * 1024 * 1024  # 65 MB hard ceiling
 
 ELF_MAGIC = b"\x7fELF"
@@ -70,7 +70,7 @@ def run_cmd(cmd: list[str]) -> subprocess.CompletedProcess[str]:
     return subprocess.run(cmd, capture_output=True, text=True, encoding="utf-8", errors="replace")
 
 
-def gate_permissions(apk: Path, aapt2: Path, profile: str = "v0.2") -> tuple[bool, list[str]]:
+def gate_permissions(apk: Path, aapt2: Path, profile: str = "v0.3") -> tuple[bool, list[str]]:
     res = run_cmd([str(aapt2), "dump", "permissions", str(apk)])
     if res.returncode != 0:
         return False, [f"aapt2 dump permissions failed: {res.stderr.strip()}"]
@@ -205,7 +205,7 @@ def gate_assets_and_models(apk: Path) -> tuple[bool, list[str]]:
         for entry in models:
             mname = entry["name"]
             expected_sha = entry["sha256"].lower()
-            arc_path = f"assets/flutter_assets/assets/models/{mname}"
+            arc_path = f"assets/models/{mname}"
             if arc_path not in names:
                 ok = False
                 lines.append(f"[MISSING] {arc_path}")
@@ -226,8 +226,8 @@ def main() -> int:
     parser.add_argument(
         "--profile",
         choices=("v0.1", "v0.2", "v0.3"),
-        default="v0.2",
-        help="Permission whitelist profile (default: v0.2).",
+        default="v0.3",
+        help="Permission whitelist profile (default: v0.3).",
     )
     args = parser.parse_args()
 

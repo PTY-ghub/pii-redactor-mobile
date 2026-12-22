@@ -1,11 +1,11 @@
 #!/usr/bin/env python3
-"""Fetch and verify the 5 offline models declared in assets/models/manifest.json.
+"""Fetch and verify the 5 offline models declared in android/app/src/main/assets/models/manifest.json.
 
 Supports:
   1. --local-dir <dir>   Copy from a local directory (e.g. desktop models dir).
   2. --local-zip <zip>   Extract from a local models-v1.zip archive.
   3. --url <url>         Download zip from a release URL (default: GitHub Release tag).
-  4. --verify-only       Only verify existing files in assets/models/.
+  4. --verify-only       Only verify existing files in android/app/src/main/assets/models/.
 """
 
 from __future__ import annotations
@@ -21,7 +21,7 @@ import zipfile
 from pathlib import Path
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
-MODELS_DIR = REPO_ROOT / "assets" / "models"
+MODELS_DIR = REPO_ROOT / "android" / "app" / "src" / "main" / "assets" / "models"
 MANIFEST_PATH = MODELS_DIR / "manifest.json"
 DEFAULT_DESKTOP_MODELS_DIR = Path(r"D:\Projects\pii-redactor\models")
 DEFAULT_RELEASE_URL = (
@@ -101,7 +101,7 @@ def main() -> int:
     parser.add_argument("--local-dir", type=Path, default=None, help="Copy models from local directory.")
     parser.add_argument("--local-zip", type=Path, default=None, help="Extract models from local zip archive.")
     parser.add_argument("--url", type=str, default=None, help="Download models zip from URL.")
-    parser.add_argument("--verify-only", action="store_true", help="Only verify models already in assets/models/.")
+    parser.add_argument("--verify-only", action="store_true", help="Only verify models already in android/app/src/main/assets/models/.")
     args = parser.parse_args()
 
     entries = load_manifest()

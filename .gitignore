@@ -15,9 +15,9 @@ logs/
 vault.enc
 
 # Offline ONNX model binaries (fetched via scripts/fetch_models.py, not tracked in Git)
-assets/models/*.onnx
-assets/models/ppocr_keys_v1.txt
-assets/models/*.zip
+android/app/src/main/assets/models/*.onnx
+android/app/src/main/assets/models/ppocr_keys_v1.txt
+android/app/src/main/assets/models/*.zip
 
 # Flutter / Dart
 .dart_tool/

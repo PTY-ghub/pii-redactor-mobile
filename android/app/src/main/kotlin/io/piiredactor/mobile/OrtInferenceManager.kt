@@ -48,7 +48,7 @@ class OrtInferenceManager(private val context: Context) {
     fun ensureModelsExtracted(): File {
         modelsRootDir?.let { if (it.isDirectory) return it }
 
-        val manifestBytes = context.assets.open("flutter_assets/assets/models/manifest.json").use {
+        val manifestBytes = context.assets.open("models/manifest.json").use {
             it.readBytes()
         }
         val sha8 = MessageDigest.getInstance("SHA-256")
@@ -71,7 +71,7 @@ class OrtInferenceManager(private val context: Context) {
             for (i in 0 until models.length()) {
                 val name = models.getJSONObject(i).getString("name")
                 val outFile = File(tmpDir, name)
-                context.assets.open("flutter_assets/assets/models/$name").use { input ->
+                context.assets.open("models/$name").use { input ->
                     FileOutputStream(outFile).use { output ->
                         input.copyTo(output, bufferSize = 64 * 1024)
                     }
