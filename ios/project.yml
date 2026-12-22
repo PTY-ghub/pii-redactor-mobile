@@ -49,6 +49,8 @@ targets:
       configs:
         Debug:
           DEBUG_INFORMATION_FORMAT: dwarf
+          ENABLE_TESTABILITY: YES
+          SWIFT_OPTIMIZATION_LEVEL: "-Onone"
         Release:
           DEBUG_INFORMATION_FORMAT: dwarf-with-dsym
     dependencies:
