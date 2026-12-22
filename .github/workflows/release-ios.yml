@@ -27,15 +27,15 @@ on:
       runner_label:
         description: 'macOS runner label'
         required: true
-        default: 'macos-26'
+        default: 'macos-15'
         type: choice
         options:
-          - macos-26
           - macos-15
+          - macos-26
 
 jobs:
   build-ios:
-    runs-on: ${{ inputs.runner_label || 'macos-26' }}
+    runs-on: ${{ inputs.runner_label || 'macos-15' }}
     timeout-minutes: 30
 
     steps:
@@ -153,7 +153,7 @@ jobs:
       - name: Upload iOS artifacts
         uses: actions/upload-artifact@v4
         with:
-          name: pii-redactor-ios-${{ inputs.runner_label || 'macos-26' }}
+          name: pii-redactor-ios-${{ inputs.runner_label || 'macos-15' }}
           path: |
             build/ios/ipa/pii-redactor-ios-arm64-unsigned.ipa
             build/ios/ipa/Runner.app.dSYM.zip

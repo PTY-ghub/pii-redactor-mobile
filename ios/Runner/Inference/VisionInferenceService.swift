@@ -13,6 +13,11 @@ final class VisionInferenceService: VisionInferenceHostApi, @unchecked Sendable 
   private static let perPassTimeoutSeconds: TimeInterval = 10.0
   private static let wholeFrameTimeoutSeconds: TimeInterval = 25.0
 
+  private struct TimeoutGuardState {
+    var settled = false
+    var timedOut = false
+  }
+
   private let registry: IosSourceRegistry
 
   init(registry: IosSourceRegistry) {
@@ -196,11 +201,7 @@ final class VisionInferenceService: VisionInferenceHostApi, @unchecked Sendable 
     operation: @escaping @Sendable () async throws -> T
   ) async throws -> T {
     return try await withCheckedThrowingContinuation { continuation in
-      struct GuardState {
-        var settled = false
-        var timedOut = false
-      }
-      let guardLock = OSAllocatedUnfairLock(initialState: GuardState())
+      let guardLock = OSAllocatedUnfairLock(initialState: TimeoutGuardState())
       let timer = DispatchSource.makeTimerSource(queue: DispatchQueue.global(qos: .userInitiated))
 
       timer.schedule(deadline: .now() + seconds)
