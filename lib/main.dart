@@ -73,7 +73,9 @@ class _PiiRedactorAppState extends State<PiiRedactorApp>
   final GlobalKey<NavigatorState> _navKey = GlobalKey<NavigatorState>();
   ErrorCode? _homeError;
   String? _homeInfo;
+  ProvisioningStatusDto? _provisioningStatus;
   bool _isPreviewOpen = false;
+  bool _isOverlayRouteOpen = false;
 
   @override
   void initState() {
@@ -94,6 +96,7 @@ class _PiiRedactorAppState extends State<PiiRedactorApp>
             .sweepExpiredCache(activeSessionId: _sessionController.sessionUuid)
             .then(_sessionController.recordCacheStats)
             .catchError((_) {});
+        _refreshProvisioningStatus();
       },
     );
 
@@ -102,11 +105,12 @@ class _PiiRedactorAppState extends State<PiiRedactorApp>
       NativeIntakeFlutterApi.setUp(this);
     } catch (_) {}
 
-    // Cold-start cache sweep & pending intake handles (sets host isFlutterIntakeReady = true).
+    // Cold-start cache sweep, provisioning status check & pending intake handles.
     widget.bridge
         .sweepExpiredCache()
         .then(_sessionController.recordCacheStats)
         .catchError((_) {});
+    _refreshProvisioningStatus();
     _consumeColdIntakeHandles();
   }
 
@@ -121,6 +125,18 @@ class _PiiRedactorAppState extends State<PiiRedactorApp>
     _sessionController.dispose();
     _hideVaultPlaintext.dispose();
     super.dispose();
+  }
+
+  void _refreshProvisioningStatus() {
+    if (defaultTargetPlatform != TargetPlatform.iOS) return;
+    widget.bridge
+        .getProvisioningStatus()
+        .then((ProvisioningStatusDto? status) {
+          if (mounted) {
+            setState(() => _provisioningStatus = status);
+          }
+        })
+        .catchError((_) {});
   }
 
   void _onSessionStateChanged() {
@@ -308,14 +324,15 @@ class _PiiRedactorAppState extends State<PiiRedactorApp>
     if (_sessionController.state == SessionState.editing ||
         _sessionController.state == SessionState.detecting) {
       if (_isPreviewOpen) return;
-      _isPreviewOpen = true;
+      setState(() => _isPreviewOpen = true);
       try {
         await _navKey.currentState?.push(
           MaterialPageRoute<void>(
             builder: (_) => RedactionPreviewScreen(
               controller: _sessionController,
               bridge: widget.bridge,
-              onAppendMedia: _appendMoreMedia,
+              onAppendMedia: () => _appendMoreMedia(MediaPickKind.any),
+              onAppendMediaWithKind: _appendMoreMedia,
               onClose: () async {
                 await _sessionController.disposeSession();
                 _navKey.currentState?.pop();
@@ -324,15 +341,20 @@ class _PiiRedactorAppState extends State<PiiRedactorApp>
           ),
         );
       } finally {
-        _isPreviewOpen = false;
+        if (mounted) {
+          setState(() => _isPreviewOpen = false);
+        } else {
+          _isPreviewOpen = false;
+        }
       }
     }
   }
 
-  Future<void> _appendMoreMedia() async {
+  Future<void> _appendMoreMedia(MediaPickKind kind) async {
     try {
       final List<int> handles = await widget.bridge.pickMediaSources(
         allowMultiple: true,
+        kind: kind,
       );
       if (handles.isNotEmpty) {
         await _sessionController.appendHandles(
@@ -341,6 +363,47 @@ class _PiiRedactorAppState extends State<PiiRedactorApp>
         );
       }
     } catch (_) {}
+  }
+
+  Future<void> _openSettings() async {
+    setState(() => _isOverlayRouteOpen = true);
+    try {
+      await _navKey.currentState?.push(
+        MaterialPageRoute<void>(
+          builder: (_) => SettingsScreen(
+            bridge: widget.bridge,
+            sessionController: _sessionController,
+            provisioningStatus: _provisioningStatus,
+            onOpenVault: () => _navKey.currentState?.push(
+              MaterialPageRoute<void>(
+                builder: (_) => VaultScreen(
+                  vaultRepository: _vaultRepo,
+                  hidePlaintextNotifier: _hideVaultPlaintext,
+                  onAuthenticateReveal:
+                      widget.bridge.authenticateForVaultReveal,
+                  onShareBackup: (String path) =>
+                      widget.bridge.shareExportFiles(<String>[
+                        path,
+                      ], 'application/octet-stream'),
+                  onSaveBackup: (String path) async {
+                    await widget.bridge.saveToPublicStorage(
+                      path,
+                      'application/octet-stream',
+                    );
+                  },
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+    } finally {
+      if (mounted) {
+        setState(() => _isOverlayRouteOpen = false);
+      } else {
+        _isOverlayRouteOpen = false;
+      }
+    }
   }
 
   @override
@@ -355,26 +418,14 @@ class _PiiRedactorAppState extends State<PiiRedactorApp>
       title: 'PII Redactor',
       theme: AppTokens.buildTheme(),
       home: HomeScreen(
-        onPickMedia: _pickMedia,
+        onPickMedia: () => _pickMedia(kind: MediaPickKind.any),
+        onPickPhotos: () => _pickMedia(kind: MediaPickKind.photos),
+        onPickDocuments: () => _pickMedia(kind: MediaPickKind.documents),
         onImportClipboard: _importFromClipboard,
         onCapturePaper: _capturePaperDocument,
-        onOpenSettings: () => _navKey.currentState?.push(
-          MaterialPageRoute<void>(
-            builder: (_) => SettingsScreen(
-              bridge: widget.bridge,
-              onOpenVault: () => _navKey.currentState?.push(
-                MaterialPageRoute<void>(
-                  builder: (_) => VaultScreen(
-                    vaultRepository: _vaultRepo,
-                    hidePlaintextNotifier: _hideVaultPlaintext,
-                    onAuthenticateReveal:
-                        widget.bridge.authenticateForVaultReveal,
-                  ),
-                ),
-              ),
-            ),
-          ),
-        ),
+        onOpenSettings: _openSettings,
+        provisioningStatus: _provisioningStatus,
+        isPasteControlActive: !_isPreviewOpen && !_isOverlayRouteOpen,
         errorCode: _homeError,
         infoMessage: _homeInfo,
         onDismissError: () => setState(() => _homeError = null),

@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../../core/policy_constants.dart';
 import '../../core/types.dart';
 import '../../core/vault/vault_repository.dart';
 import '../theme.dart';
@@ -10,11 +11,15 @@ class VaultScreen extends StatefulWidget {
     required this.vaultRepository,
     required this.hidePlaintextNotifier,
     this.onAuthenticateReveal,
+    this.onShareBackup,
+    this.onSaveBackup,
   });
 
   final VaultRepository vaultRepository;
   final ValueNotifier<bool> hidePlaintextNotifier;
   final Future<bool> Function({required String reason})? onAuthenticateReveal;
+  final Future<void> Function(String path)? onShareBackup;
+  final Future<void> Function(String path)? onSaveBackup;
 
   @override
   State<VaultScreen> createState() => _VaultScreenState();
@@ -130,6 +135,200 @@ class _VaultScreenState extends State<VaultScreen> {
         : await widget.vaultRepository.removeAllowlistWord(word);
     if (mounted) {
       setState(() => _data = updated);
+    }
+  }
+
+  Future<void> _exportBackup() async {
+    final TextEditingController passCtrl = TextEditingController();
+    String? errText;
+    final String? passphrase = await showDialog<String>(
+      context: context,
+      builder: (BuildContext ctx) => StatefulBuilder(
+        builder: (BuildContext ctx, StateSetter setDialogState) => AlertDialog(
+          title: const Text('导出加密备份（.piivault）'),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: <Widget>[
+              const Text(
+                '请输入至少 8 位口令用于 PBKDF2-HMAC-SHA256 + AES-256-GCM 跨端加密（重装或跨设备恢复必需）。',
+                style: TextStyle(fontSize: 12, color: AppTokens.inkSecondary),
+              ),
+              const SizedBox(height: 12),
+              TextField(
+                key: const Key('input_backup_passphrase'),
+                controller: passCtrl,
+                obscureText: true,
+                autocorrect: false,
+                enableSuggestions: false,
+                enableIMEPersonalizedLearning: false,
+                decoration: InputDecoration(
+                  hintText: '至少 8 位备份口令',
+                  errorText: errText,
+                  border: const OutlineInputBorder(),
+                ),
+              ),
+            ],
+          ),
+          actions: <Widget>[
+            TextButton(
+              onPressed: () => Navigator.of(ctx).pop(),
+              child: const Text('取消'),
+            ),
+            FilledButton(
+              onPressed: () {
+                if (passCtrl.text.length <
+                    PolicyConstants.vaultBackupMinPassphraseLen) {
+                  setDialogState(() => errText = '口令长度需至少 8 位');
+                  return;
+                }
+                Navigator.of(ctx).pop(passCtrl.text);
+              },
+              child: const Text('生成加密备份'),
+            ),
+          ],
+        ),
+      ),
+    );
+    passCtrl.dispose();
+    if (passphrase == null || !mounted) return;
+
+    try {
+      final String path = await widget.vaultRepository.exportBackupFile(
+        passphrase,
+      );
+      if (!mounted) return;
+      await showModalBottomSheet<void>(
+        context: context,
+        backgroundColor: AppTokens.cardBg,
+        builder: (BuildContext ctx) => SafeArea(
+          child: Padding(
+            padding: const EdgeInsets.all(16),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: <Widget>[
+                const Text(
+                  '已生成 .piivault 加密备份',
+                  style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700),
+                ),
+                const SizedBox(height: 12),
+                if (widget.onShareBackup != null)
+                  FilledButton.icon(
+                    onPressed: () async {
+                      Navigator.of(ctx).pop();
+                      await widget.onShareBackup!(path);
+                    },
+                    icon: const Icon(Icons.share_outlined),
+                    label: const Text('分享 .piivault 备份文件'),
+                  ),
+                if (widget.onSaveBackup != null) ...<Widget>[
+                  const SizedBox(height: 8),
+                  OutlinedButton.icon(
+                    onPressed: () async {
+                      Navigator.of(ctx).pop();
+                      await widget.onSaveBackup!(path);
+                    },
+                    icon: const Icon(Icons.save_alt_rounded),
+                    label: const Text('保存到本地「文件」'),
+                  ),
+                ],
+              ],
+            ),
+          ),
+        ),
+      );
+    } on RedactionException catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context)
+            .showSnackBar(SnackBar(content: Text(e.errorCode.messageZh)));
+      }
+    }
+  }
+
+  Future<void> _importBackup() async {
+    final TextEditingController passCtrl = TextEditingController();
+    VaultImportMode mode = VaultImportMode.merge;
+    String? errText;
+    final ({String passphrase, VaultImportMode mode})? req =
+        await showDialog<({String passphrase, VaultImportMode mode})>(
+          context: context,
+          builder: (BuildContext ctx) => StatefulBuilder(
+            builder: (BuildContext ctx, StateSetter setDialogState) =>
+                AlertDialog(
+                  title: const Text('导入加密备份（.piivault）'),
+                  content: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: <Widget>[
+                      SegmentedButton<VaultImportMode>(
+                        segments: const <ButtonSegment<VaultImportMode>>[
+                          ButtonSegment<VaultImportMode>(
+                            value: VaultImportMode.merge,
+                            label: Text('合并（白名单优先）'),
+                          ),
+                          ButtonSegment<VaultImportMode>(
+                            value: VaultImportMode.replace,
+                            label: Text('覆盖'),
+                          ),
+                        ],
+                        selected: <VaultImportMode>{mode},
+                        onSelectionChanged: (Set<VaultImportMode> s) =>
+                            setDialogState(() => mode = s.first),
+                      ),
+                      const SizedBox(height: 12),
+                      TextField(
+                        key: const Key('input_import_passphrase'),
+                        controller: passCtrl,
+                        obscureText: true,
+                        autocorrect: false,
+                        enableSuggestions: false,
+                        enableIMEPersonalizedLearning: false,
+                        decoration: InputDecoration(
+                          hintText: '输入导出时的备份口令',
+                          errorText: errText,
+                          border: const OutlineInputBorder(),
+                        ),
+                      ),
+                    ],
+                  ),
+                  actions: <Widget>[
+                    TextButton(
+                      onPressed: () => Navigator.of(ctx).pop(),
+                      child: const Text('取消'),
+                    ),
+                    FilledButton(
+                      onPressed: () {
+                        if (passCtrl.text.length <
+                            PolicyConstants.vaultBackupMinPassphraseLen) {
+                          setDialogState(() => errText = '口令长度需至少 8 位');
+                          return;
+                        }
+                        Navigator.of(ctx)
+                            .pop((passphrase: passCtrl.text, mode: mode));
+                      },
+                      child: const Text('选取 .piivault 文件'),
+                    ),
+                  ],
+                ),
+          ),
+        );
+    passCtrl.dispose();
+    if (req == null || !mounted) return;
+
+    try {
+      final VaultData? restored = await widget.vaultRepository
+          .importBackupFromPicker(req.passphrase, mode: req.mode);
+      if (restored != null && mounted) {
+        setState(() => _data = restored);
+        ScaffoldMessenger.of(context)
+            .showSnackBar(const SnackBar(content: Text('词库加密备份已恢复')));
+      }
+    } on RedactionException catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context)
+            .showSnackBar(SnackBar(content: Text(e.errorCode.messageZh)));
+      }
     }
   }
 
@@ -296,6 +495,31 @@ class _VaultScreenState extends State<VaultScreen> {
                       key: const Key('btn_vault_add'),
                       onPressed: _addBatch,
                       child: Text(_tabIndex == 0 ? '加密写入敏感词' : '加密写入白名单'),
+                    ),
+                    const SizedBox(height: 8),
+                    Row(
+                      children: <Widget>[
+                        Expanded(
+                          child: OutlinedButton.icon(
+                            key: const Key('btn_vault_export_backup'),
+                            onPressed: _exportBackup,
+                            icon: const Icon(
+                              Icons.upload_file_outlined,
+                              size: 16,
+                            ),
+                            label: const Text('导出 .piivault'),
+                          ),
+                        ),
+                        const SizedBox(width: 8),
+                        Expanded(
+                          child: OutlinedButton.icon(
+                            key: const Key('btn_vault_import_backup'),
+                            onPressed: _importBackup,
+                            icon: const Icon(Icons.download_outlined, size: 16),
+                            label: const Text('导入 .piivault'),
+                          ),
+                        ),
+                      ],
                     ),
                     if (allItems.length >= 2) ...<Widget>[
                       const SizedBox(height: 10),

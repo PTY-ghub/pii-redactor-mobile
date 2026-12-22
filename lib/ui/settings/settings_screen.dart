@@ -1,14 +1,26 @@
+import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../bridge/native_bridge.dart';
+import '../../core/policy_constants.dart';
+import '../../core/session_controller.dart';
 import '../../core/stats/redaction_stats_repository.dart';
+import '../../core/types.dart';
 import '../theme.dart';
 
 class SettingsScreen extends StatefulWidget {
-  const SettingsScreen({super.key, required this.bridge, this.onOpenVault});
+  const SettingsScreen({
+    super.key,
+    required this.bridge,
+    this.onOpenVault,
+    this.sessionController,
+    this.provisioningStatus,
+  });
 
   final NativeHostBridge bridge;
   final VoidCallback? onOpenVault;
+  final RedactionSessionController? sessionController;
+  final ProvisioningStatusDto? provisioningStatus;
 
   @override
   State<SettingsScreen> createState() => _SettingsScreenState();
@@ -30,6 +42,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
   Future<void> _refreshStats() async {
     try {
       final CacheStats stats = await widget.bridge.sweepExpiredCache();
+      widget.sessionController?.recordCacheStats(stats);
       final RedactionStats redactionStats = await _statsRepo.load();
       if (mounted) {
         setState(() {
@@ -55,6 +68,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
       final CacheStats stats = await widget.bridge.sweepExpiredCache(
         forceAll: true,
       );
+      widget.sessionController?.recordCacheStats(stats);
       if (mounted) {
         setState(() {
           _cacheStats = stats;
@@ -68,10 +82,23 @@ class _SettingsScreenState extends State<SettingsScreen> {
     }
   }
 
+  String _formatRemainingSigning(ProvisioningStatusDto status) {
+    final int remainingMs =
+        status.expirationEpochMs - DateTime.now().millisecondsSinceEpoch;
+    if (remainingMs < 24 * 3600 * 1000) {
+      return '不足 24 小时（今日到期）';
+    }
+    return '剩余 ${status.remainingDays} 天';
+  }
+
   @override
   Widget build(BuildContext context) {
+    final bool isIos = defaultTargetPlatform == TargetPlatform.iOS;
     final String mbText = (_cacheStats.totalBytes / (1024 * 1024))
         .toStringAsFixed(2);
+    final ProvisioningStatusDto? prov = widget.provisioningStatus;
+    final SessionDiagnosticSnapshot? diag =
+        widget.sessionController?.diagnosticSnapshot;
 
     return Scaffold(
       backgroundColor: AppTokens.shellBg,
@@ -192,20 +219,132 @@ class _SettingsScreenState extends State<SettingsScreen> {
             const SizedBox(height: 14),
 
             // 2. Zero-network permission verification summary
-            const _SectionCard(
+            _SectionCard(
               title: '零权限验真',
               child: Column(
                 children: <Widget>[
-                  _KeyValueRow(label: '网络权限', value: '已移除', ok: true),
-                  SizedBox(height: 8),
-                  _KeyValueRow(label: '存储权限', value: '无', ok: true),
-                  SizedBox(height: 8),
-                  _KeyValueRow(label: '相机权限', value: '仅拍照按需', ok: true),
-                  SizedBox(height: 8),
-                  _KeyValueRow(label: '生物识别', value: '本机词库锁', ok: true),
+                  const _KeyValueRow(label: '网络权限', value: '已移除', ok: true),
+                  const SizedBox(height: 8),
+                  const _KeyValueRow(label: '存储权限', value: '无', ok: true),
+                  const SizedBox(height: 8),
+                  _KeyValueRow(
+                    label: '相机权限',
+                    value: isIos ? '无（已移除）' : '仅拍照按需',
+                    ok: true,
+                  ),
+                  const SizedBox(height: 8),
+                  const _KeyValueRow(label: '生物识别', value: '本机词库锁', ok: true),
                 ],
               ),
             ),
+
+            // 3. iOS 7-day free self-signing countdown & Shortcuts guide
+            if (prov != null) ...<Widget>[
+              const SizedBox(height: 14),
+              _SectionCard(
+                title: '自签证书续航与快捷指令',
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: <Widget>[
+                    _KeyValueRow(
+                      label: '签名剩余有效期',
+                      value: _formatRemainingSigning(prov),
+                      ok:
+                          prov.remainingDays >
+                          PolicyConstants.provisioningWarnDaysThreshold,
+                    ),
+                    const SizedBox(height: 6),
+                    _KeyValueRow(
+                      label: '证书类型',
+                      value: prov.isFreePersonalProfile
+                          ? '免费个人自签（7 天周期）'
+                          : '开发者/长期签名',
+                      ok: !prov.isFreePersonalProfile,
+                    ),
+                    const SizedBox(height: 10),
+                    const Text(
+                      '续签指引：连接 Wi-Fi 并开启 StosVPN 后，在「快捷指令」自动化中每日触发 SideStore「Refresh All Apps」即可静默续签。\n'
+                      '剪贴板快捷送审（2 步）：① 新建快捷指令，勾选「在共享表单中显示」（仅图片），动作依次为「拷贝至剪贴板」→「打开 URL：piiredactor://paste」；② 在系统「设置 → PII Redactor → 从其他 App 粘贴」设为「允许」。',
+                      style: TextStyle(
+                        color: AppTokens.inkSecondary,
+                        fontSize: 12,
+                        height: 1.45,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+
+            // 4. Zero-plaintext in-memory runtime diagnostics
+            if (diag != null) ...<Widget>[
+              const SizedBox(height: 14),
+              Material(
+                color: AppTokens.cardBg,
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(AppTokens.radiusCard),
+                  side: const BorderSide(color: AppTokens.borderSubtle),
+                ),
+                clipBehavior: Clip.antiAlias,
+                child: ExpansionTile(
+                  key: const Key('panel_offline_diagnostics'),
+                  title: const Text(
+                    '离线运行诊断（纯内存 · 零明文）',
+                    style: TextStyle(
+                      color: AppTokens.inkPrimary,
+                      fontSize: 14,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                  childrenPadding: const EdgeInsets.fromLTRB(16, 0, 16, 14),
+                  children: <Widget>[
+                    _KeyValueRow(
+                      label: '推理总耗时',
+                      value: '${diag.inferenceMs} ms',
+                    ),
+                    const SizedBox(height: 6),
+                    _KeyValueRow(label: '切片数', value: '${diag.tileCount}'),
+                    const SizedBox(height: 6),
+                    _KeyValueRow(
+                      label: '.fast 降级次数',
+                      value: '${diag.fastFallbackCount}',
+                    ),
+                    const SizedBox(height: 6),
+                    _KeyValueRow(
+                      label: 'Inbox 残留文件数',
+                      value: '${diag.inboxRemainingCount}',
+                      ok: diag.inboxRemainingCount == 0,
+                    ),
+                    const SizedBox(height: 6),
+                    _KeyValueRow(
+                      label: '最后错误码',
+                      value: diag.lastErrorCode?.code ?? 'NONE',
+                      ok: diag.lastErrorCode == null,
+                    ),
+                    if (diag.lastNativeOsStatus != null) ...<Widget>[
+                      const SizedBox(height: 6),
+                      _KeyValueRow(
+                        label: '原生 OSStatus',
+                        value: '${diag.lastNativeOsStatus}',
+                      ),
+                    ],
+                    if (diag.maskCountsBySource.isNotEmpty) ...<Widget>[
+                      const SizedBox(height: 8),
+                      ...diag.maskCountsBySource.entries.map(
+                        (MapEntry<MaskSource, int> e) => Padding(
+                          padding: const EdgeInsets.only(bottom: 4),
+                          child: _KeyValueRow(
+                            label: '遮罩分类 · ${e.key.labelZh}',
+                            value: '${e.value}',
+                          ),
+                        ),
+                      ),
+                    ],
+                  ],
+                ),
+              ),
+            ],
+
             const SizedBox(height: 20),
             const Center(
               child: Text(

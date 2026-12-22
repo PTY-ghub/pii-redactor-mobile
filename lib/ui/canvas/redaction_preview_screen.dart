@@ -1,5 +1,4 @@
-import 'dart:typed_data';
-
+import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../bridge/native_bridge.dart';
@@ -16,12 +15,14 @@ class RedactionPreviewScreen extends StatefulWidget {
     required this.bridge,
     required this.onClose,
     this.onAppendMedia,
+    this.onAppendMediaWithKind,
   });
 
   final RedactionSessionController controller;
   final NativeHostBridge bridge;
   final VoidCallback onClose;
   final Future<void> Function()? onAppendMedia;
+  final Future<void> Function(MediaPickKind kind)? onAppendMediaWithKind;
 
   @override
   State<RedactionPreviewScreen> createState() => _RedactionPreviewScreenState();
@@ -294,6 +295,43 @@ class _RedactionPreviewScreenState extends State<RedactionPreviewScreen> {
     }
   }
 
+  Future<void> _handleAppendMedia() async {
+    if (defaultTargetPlatform == TargetPlatform.iOS &&
+        widget.onAppendMediaWithKind != null) {
+      final MediaPickKind? kind = await showModalBottomSheet<MediaPickKind>(
+        context: context,
+        backgroundColor: AppTokens.cardBg,
+        builder: (BuildContext ctx) => SafeArea(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: <Widget>[
+              ListTile(
+                key: const Key('sheet_append_photos'),
+                leading: const Icon(Icons.photo_library_outlined),
+                title: const Text('选取照片（相册）'),
+                onTap: () => Navigator.of(ctx).pop(MediaPickKind.photos),
+              ),
+              ListTile(
+                key: const Key('sheet_append_documents'),
+                leading: const Icon(Icons.folder_open_outlined),
+                title: const Text('选取文件 / PDF'),
+                onTap: () => Navigator.of(ctx).pop(MediaPickKind.documents),
+              ),
+            ],
+          ),
+        ),
+      );
+      if (kind != null) {
+        await widget.onAppendMediaWithKind!(kind);
+      }
+    } else if (widget.onAppendMedia != null) {
+      await widget.onAppendMedia!();
+    }
+    if (mounted && widget.controller.totalPageCount > 1) {
+      setState(() => _queueExpanded = true);
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final RedactionSessionController ctrl = widget.controller;
@@ -316,731 +354,749 @@ class _RedactionPreviewScreenState extends State<RedactionPreviewScreen> {
         ? '${doc.id}:${page.pageIndex}'
         : null;
 
-    return Scaffold(
-      backgroundColor: AppTokens.shellBg,
-      body: SafeArea(
-        child: Column(
-          children: <Widget>[
-            // Top bar: Back, Mode Chips, Undo/Redo
-            Container(
-              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
-              color: AppTokens.shellBg,
-              child: Row(
-                children: <Widget>[
-                  IconButton(
-                    key: const Key('btn_close_canvas'),
-                    tooltip: '返回',
-                    onPressed: widget.onClose,
-                    icon: const Icon(Icons.arrow_back_rounded),
-                  ),
-                  Expanded(
-                    child: SingleChildScrollView(
-                      scrollDirection: Axis.horizontal,
-                      child: Row(
-                        children: RedactionMode.values.map((RedactionMode m) {
-                          final bool selected = doc?.mode == m;
-                          return Padding(
-                            padding: const EdgeInsets.only(right: 4),
-                            child: ChoiceChip(
-                              key: Key('chip_mode_${m.name}'),
-                              showCheckmark: false,
-                              visualDensity: VisualDensity.compact,
-                              labelPadding: const EdgeInsets.symmetric(
-                                horizontal: 4,
-                              ),
-                              label: Text(m.labelZh),
-                              selected: selected,
-                              selectedColor: AppTokens.inkPrimary,
-                              labelStyle: TextStyle(
-                                color: selected
-                                    ? Colors.white
-                                    : AppTokens.inkSecondary,
-                                fontSize: 12,
-                                fontWeight: FontWeight.w600,
-                              ),
-                              backgroundColor: AppTokens.recessedBg,
-                              side: BorderSide.none,
-                              onSelected: (_) => ctrl.switchMode(m),
-                            ),
-                          );
-                        }).toList(),
-                      ),
-                    ),
-                  ),
-                  if (widget.onAppendMedia != null)
-                    IconButton(
-                      key: const Key('btn_append_media'),
-                      tooltip: '追加图片/PDF',
-                      onPressed:
-                          ctrl.documents.length >= PolicyConstants.maxBatchFiles
-                          ? null
-                          : () async {
-                              await widget.onAppendMedia!();
-                              if (mounted && ctrl.totalPageCount > 1) {
-                                setState(() => _queueExpanded = true);
-                              }
-                            },
-                      icon: const Icon(Icons.add_photo_alternate_outlined),
-                    ),
-                  IconButton(
-                    key: const Key('btn_undo'),
-                    tooltip: '撤销',
-                    onPressed: ctrl.canUndo ? ctrl.undo : null,
-                    icon: const Icon(Icons.undo_rounded),
-                  ),
-                  IconButton(
-                    key: const Key('btn_redo'),
-                    tooltip: '重做',
-                    onPressed: ctrl.canRedo ? ctrl.redo : null,
-                    icon: const Icon(Icons.redo_rounded),
-                  ),
-                ],
-              ),
-            ),
-
-            // Auto-chat undo bar
-            if (page != null && page.autoActivatedChat)
+    return PopScope(
+      canPop: false,
+      onPopInvokedWithResult: (bool didPop, Object? result) {
+        if (!didPop) {
+          widget.onClose();
+        }
+      },
+      child: Scaffold(
+        backgroundColor: AppTokens.shellBg,
+        body: SafeArea(
+          child: Column(
+            children: <Widget>[
+              // Top bar: Back, Mode Chips, Undo/Redo
               Container(
-                width: double.infinity,
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 14,
-                  vertical: 8,
-                ),
-                color: AppTokens.safeEmeraldTint,
-                child: Row(
-                  children: <Widget>[
-                    const Icon(
-                      Icons.chat_bubble_outline_rounded,
-                      size: 16,
-                      color: AppTokens.safeEmerald,
-                    ),
-                    const SizedBox(width: 8),
-                    const Expanded(
-                      child: Text(
-                        '已自动启用聊天模式',
-                        style: TextStyle(
-                          color: AppTokens.safeEmerald,
-                          fontSize: 12,
-                          fontWeight: FontWeight.w600,
-                        ),
-                      ),
-                    ),
-                    TextButton(
-                      key: const Key('btn_undo_auto_chat'),
-                      onPressed: () => ctrl.switchMode(RedactionMode.document),
-                      child: const Text('切回文档'),
-                    ),
-                  ],
-                ),
-              ),
-
-            // High-risk amber banner
-            if (unreviewed.isNotEmpty)
-              Container(
-                width: double.infinity,
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 14,
-                  vertical: 8,
-                ),
-                decoration: const BoxDecoration(
-                  color: AppTokens.riskAmberTint,
-                  border: Border(
-                    bottom: BorderSide(color: AppTokens.riskAmberBorder),
-                  ),
-                ),
-                child: Row(
-                  children: <Widget>[
-                    const Icon(
-                      Icons.warning_amber_rounded,
-                      size: 18,
-                      color: AppTokens.riskAmber,
-                    ),
-                    const SizedBox(width: 8),
-                    Expanded(
-                      child: Text(
-                        unreviewed.first.reason.titleZh,
-                        style: const TextStyle(
-                          color: AppTokens.riskAmber,
-                          fontSize: 12,
-                          fontWeight: FontWeight.w600,
-                        ),
-                      ),
-                    ),
-                    if (unreviewed.first.reason ==
-                        ReviewReason.chatUiSuspectedUnrouted)
-                      TextButton(
-                        onPressed: () => ctrl.switchMode(RedactionMode.chat),
-                        child: const Text('一键开启聊天模式'),
-                      )
-                    else if (unreviewed.first.rect != null)
-                      TextButton(
-                        key: const Key('btn_jump_suspect'),
-                        onPressed: () => _focusSuspect(unreviewed.first),
-                        child: const Text('跳转核对'),
-                      ),
-                  ],
-                ),
-              ),
-
-            // 0-hit gentle status bar
-            if (page != null &&
-                page.isReady &&
-                activeMasks.isEmpty &&
-                unreviewed.isEmpty)
-              Container(
-                width: double.infinity,
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 14,
-                  vertical: 8,
-                ),
-                color: AppTokens.recessedBg,
-                child: const Text(
-                  '未检测到自动敏感项 · 可直接导出或切换「涂黑画笔」手动补涂',
-                  style: TextStyle(color: AppTokens.inkSecondary, fontSize: 12),
-                ),
-              ),
-
-            // Tool selector bar: Browse/Zoom vs Blackout Brush + Hold-to-Compare
-            Container(
-              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-              color: AppTokens.shellBg,
-              child: Row(
-                children: <Widget>[
-                  Expanded(
-                    child: SegmentedButton<CanvasTool>(
-                      key: const Key('seg_canvas_tool'),
-                      segments: const <ButtonSegment<CanvasTool>>[
-                        ButtonSegment<CanvasTool>(
-                          value: CanvasTool.browse,
-                          icon: Icon(Icons.pan_tool_alt_outlined, size: 16),
-                          label: Text('浏览/缩放'),
-                        ),
-                        ButtonSegment<CanvasTool>(
-                          value: CanvasTool.brush,
-                          icon: Icon(Icons.brush_outlined, size: 16),
-                          label: Text('涂黑画笔'),
-                        ),
-                      ],
-                      selected: <CanvasTool>{_tool},
-                      onSelectionChanged: (Set<CanvasTool> next) {
-                        setState(() {
-                          _tool = next.first;
-                          if (_tool == CanvasTool.brush) {
-                            _selectedMaskId = null;
-                          }
-                        });
-                      },
-                    ),
-                  ),
-                  const SizedBox(width: 8),
-                  GestureDetector(
-                    onTapDown: (_) => setState(() => _hideForCompare = true),
-                    onTapUp: (_) => setState(() => _hideForCompare = false),
-                    onTapCancel: () => setState(() => _hideForCompare = false),
-                    child: Container(
-                      constraints: const BoxConstraints(
-                        minHeight: 40,
-                        minWidth: 80,
-                      ),
-                      padding: const EdgeInsets.symmetric(horizontal: 10),
-                      decoration: BoxDecoration(
-                        color: _hideForCompare
-                            ? AppTokens.inkPrimary
-                            : AppTokens.recessedBg,
-                        borderRadius: BorderRadius.circular(
-                          AppTokens.radiusCapsule,
-                        ),
-                      ),
-                      alignment: Alignment.center,
-                      child: Text(
-                        '按住对比',
-                        style: TextStyle(
-                          color: _hideForCompare
-                              ? Colors.white
-                              : AppTokens.inkPrimary,
-                          fontSize: 12,
-                          fontWeight: FontWeight.w600,
-                        ),
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-
-            // Category quick-toggle bar (P0-2)
-            if (autoSourceCounts.isNotEmpty)
-              Container(
-                width: double.infinity,
-                padding: const EdgeInsets.fromLTRB(12, 0, 12, 6),
+                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
                 color: AppTokens.shellBg,
-                child: SingleChildScrollView(
-                  scrollDirection: Axis.horizontal,
-                  child: Row(
-                    children: autoSourceCounts.entries.map((
-                      MapEntry<MaskSource, int> entry,
-                    ) {
-                      final bool enabled = ctrl.isSourceEnabled(entry.key);
-                      return Padding(
-                        padding: const EdgeInsets.only(right: 6),
-                        child: FilterChip(
-                          key: Key('chip_cat_${entry.key.name}'),
-                          selected: enabled,
-                          showCheckmark: false,
-                          visualDensity: VisualDensity.compact,
-                          selectedColor: AppTokens.inkPrimary,
-                          backgroundColor: AppTokens.recessedBg,
-                          side: BorderSide.none,
-                          label: Text(
-                            '${entry.key.labelZh} ${entry.value}',
-                            style: TextStyle(
-                              color: enabled
-                                  ? Colors.white
-                                  : AppTokens.inkMuted,
-                              fontSize: 11,
-                              fontWeight: FontWeight.w600,
-                              decoration: enabled
-                                  ? TextDecoration.none
-                                  : TextDecoration.lineThrough,
-                            ),
-                          ),
-                          onSelected: (_) {
-                            setState(() => _selectedMaskId = null);
-                            ctrl.toggleSourceEnabled(entry.key);
-                          },
+                child: Row(
+                  children: <Widget>[
+                    IconButton(
+                      key: const Key('btn_close_canvas'),
+                      tooltip: '返回',
+                      onPressed: widget.onClose,
+                      icon: const Icon(Icons.arrow_back_rounded),
+                    ),
+                    Expanded(
+                      child: SingleChildScrollView(
+                        scrollDirection: Axis.horizontal,
+                        child: Row(
+                          children: RedactionMode.values.map((RedactionMode m) {
+                            final bool selected = doc?.mode == m;
+                            return Padding(
+                              padding: const EdgeInsets.only(right: 4),
+                              child: ChoiceChip(
+                                key: Key('chip_mode_${m.name}'),
+                                showCheckmark: false,
+                                visualDensity: VisualDensity.compact,
+                                labelPadding: const EdgeInsets.symmetric(
+                                  horizontal: 4,
+                                ),
+                                label: Text(m.labelZh),
+                                selected: selected,
+                                selectedColor: AppTokens.inkPrimary,
+                                labelStyle: TextStyle(
+                                  color: selected
+                                      ? Colors.white
+                                      : AppTokens.inkSecondary,
+                                  fontSize: 12,
+                                  fontWeight: FontWeight.w600,
+                                ),
+                                backgroundColor: AppTokens.recessedBg,
+                                side: BorderSide.none,
+                                onSelected: (_) => ctrl.switchMode(m),
+                              ),
+                            );
+                          }).toList(),
                         ),
-                      );
-                    }).toList(),
-                  ),
+                      ),
+                    ),
+                    if (widget.onAppendMedia != null ||
+                        widget.onAppendMediaWithKind != null)
+                      IconButton(
+                        key: const Key('btn_append_media'),
+                        tooltip: '追加图片/PDF',
+                        onPressed:
+                            ctrl.documents.length >=
+                                PolicyConstants.maxBatchFiles
+                            ? null
+                            : _handleAppendMedia,
+                        icon: const Icon(Icons.add_photo_alternate_outlined),
+                      ),
+                    IconButton(
+                      key: const Key('btn_undo'),
+                      tooltip: '撤销',
+                      onPressed: ctrl.canUndo ? ctrl.undo : null,
+                      icon: const Icon(Icons.undo_rounded),
+                    ),
+                    IconButton(
+                      key: const Key('btn_redo'),
+                      tooltip: '重做',
+                      onPressed: ctrl.canRedo ? ctrl.redo : null,
+                      icon: const Icon(Icons.redo_rounded),
+                    ),
+                  ],
                 ),
               ),
 
-            // Main virtualized canvas + floating popover
-            Expanded(
-              child: Stack(
-                children: <Widget>[
-                  VirtualizedMaskCanvas(
-                    pageWidth: page?.width ?? 1000,
-                    pageHeight: page?.height ?? 1400,
-                    masks: activeMasks,
-                    suspects: page?.suspects ?? const <SuspectRegion>[],
-                    tool: _tool,
-                    selectedMaskId: _selectedMaskId,
-                    hideMasksForCompare: _hideForCompare,
-                    previewImageBytes: previewKey != null
-                        ? _previewCache[previewKey]
-                        : null,
-                    transformationController: _transformController,
-                    onSelectMask: (String? id) => setState(() {
-                      _selectedMaskId = id;
-                      if (id != null) _selectedSuspect = null;
-                    }),
-                    onSelectSuspect: (SuspectRegion? s) =>
-                        setState(() => _selectedSuspect = s),
-                    onAddManualMask: ctrl.addManualMask,
+              // Auto-chat undo bar
+              if (page != null && page.autoActivatedChat)
+                Container(
+                  width: double.infinity,
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 14,
+                    vertical: 8,
                   ),
-
-                  // Progressive detection indicator for single & multi-file/multi-page sessions
-                  if (ctrl.isDetecting)
-                    Positioned(
-                      top: 10,
-                      left: 12,
-                      right: 12,
-                      child: Container(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 12,
-                          vertical: 8,
-                        ),
-                        decoration: BoxDecoration(
-                          color: AppTokens.inkPrimary.withValues(alpha: 0.92),
-                          borderRadius: BorderRadius.circular(
-                            AppTokens.radiusCard,
+                  color: AppTokens.safeEmeraldTint,
+                  child: Row(
+                    children: <Widget>[
+                      const Icon(
+                        Icons.chat_bubble_outline_rounded,
+                        size: 16,
+                        color: AppTokens.safeEmerald,
+                      ),
+                      const SizedBox(width: 8),
+                      const Expanded(
+                        child: Text(
+                          '已自动启用聊天模式',
+                          style: TextStyle(
+                            color: AppTokens.safeEmerald,
+                            fontSize: 12,
+                            fontWeight: FontWeight.w600,
                           ),
                         ),
-                        child: Column(
-                          mainAxisSize: MainAxisSize.min,
-                          children: <Widget>[
-                            Row(
-                              children: <Widget>[
-                                const SizedBox(
-                                  width: 14,
-                                  height: 14,
-                                  child: CircularProgressIndicator(
-                                    strokeWidth: 2,
-                                    color: Colors.white,
-                                  ),
-                                ),
-                                const SizedBox(width: 8),
-                                Expanded(
-                                  child: Text(
-                                    ctrl.detectTotalPages > 1
-                                        ? '正在识别 ${ctrl.detectCompletedPages} / ${ctrl.detectTotalPages} 页…'
-                                        : '正在本地识别敏感项…',
-                                    style: const TextStyle(
-                                      color: Colors.white,
-                                      fontSize: 12,
-                                      fontWeight: FontWeight.w600,
-                                    ),
-                                  ),
-                                ),
-                                TextButton(
-                                  onPressed: ctrl.cancelDetection,
-                                  child: const Text(
-                                    '取消',
-                                    style: TextStyle(color: Colors.white),
-                                  ),
-                                ),
-                              ],
-                            ),
-                            if (ctrl.detectTotalPages > 1) ...<Widget>[
-                              const SizedBox(height: 6),
-                              ClipRRect(
-                                borderRadius: BorderRadius.circular(2),
-                                child: LinearProgressIndicator(
-                                  minHeight: 3,
-                                  value:
-                                      ctrl.detectCompletedPages /
-                                      ctrl.detectTotalPages,
-                                  backgroundColor: Colors.white24,
-                                  valueColor:
-                                      const AlwaysStoppedAnimation<Color>(
-                                        Colors.white,
-                                      ),
-                                ),
-                              ),
-                            ],
-                          ],
-                        ),
                       ),
-                    ),
+                      TextButton(
+                        key: const Key('btn_undo_auto_chat'),
+                        onPressed: () =>
+                            ctrl.switchMode(RedactionMode.document),
+                        child: const Text('切回文档'),
+                      ),
+                    ],
+                  ),
+                ),
 
-                  // Selected suspect action popover (P1-2)
-                  if (_selectedSuspect != null && !_selectedSuspect!.reviewed)
-                    Positioned(
-                      bottom: 14,
-                      left: 16,
-                      right: 16,
-                      child: Container(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 12,
-                          vertical: 8,
-                        ),
-                        decoration: BoxDecoration(
-                          color: AppTokens.riskAmberTint,
-                          borderRadius: BorderRadius.circular(
-                            AppTokens.radiusCard,
+              // High-risk amber banner
+              if (unreviewed.isNotEmpty)
+                Container(
+                  width: double.infinity,
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 14,
+                    vertical: 8,
+                  ),
+                  decoration: const BoxDecoration(
+                    color: AppTokens.riskAmberTint,
+                    border: Border(
+                      bottom: BorderSide(color: AppTokens.riskAmberBorder),
+                    ),
+                  ),
+                  child: Row(
+                    children: <Widget>[
+                      const Icon(
+                        Icons.warning_amber_rounded,
+                        size: 18,
+                        color: AppTokens.riskAmber,
+                      ),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: Text(
+                          unreviewed.first.reason.titleZh,
+                          style: const TextStyle(
+                            color: AppTokens.riskAmber,
+                            fontSize: 12,
+                            fontWeight: FontWeight.w600,
                           ),
-                          border: Border.all(color: AppTokens.riskAmberBorder),
-                        ),
-                        child: Row(
-                          children: <Widget>[
-                            const Icon(
-                              Icons.warning_amber_rounded,
-                              color: AppTokens.riskAmber,
-                              size: 18,
-                            ),
-                            const SizedBox(width: 6),
-                            Expanded(
-                              child: Text(
-                                _selectedSuspect!.reason.titleZh,
-                                style: const TextStyle(
-                                  color: AppTokens.riskAmber,
-                                  fontSize: 12,
-                                  fontWeight: FontWeight.w600,
-                                ),
-                              ),
-                            ),
-                            TextButton(
-                              key: const Key('btn_ignore_suspect'),
-                              onPressed: () {
-                                final String id = _selectedSuspect!.id;
-                                setState(() => _selectedSuspect = null);
-                                ctrl.markSuspectReviewed(id);
-                              },
-                              child: const Text('忽略'),
-                            ),
-                            FilledButton(
-                              key: const Key('btn_mask_suspect'),
-                              style: FilledButton.styleFrom(
-                                backgroundColor: AppTokens.inkPrimary,
-                              ),
-                              onPressed: () {
-                                final SuspectRegion s = _selectedSuspect!;
-                                setState(() => _selectedSuspect = null);
-                                ctrl.convertSuspectToMask(s);
-                              },
-                              child: const Text('一键涂黑'),
-                            ),
-                          ],
                         ),
                       ),
-                    ),
-
-                  // Selected mask secondary-confirmation popover
-                  if (selectedMask != null)
-                    Positioned(
-                      bottom: 14,
-                      left: 16,
-                      right: 16,
-                      child: Container(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 12,
-                          vertical: 8,
+                      if (unreviewed.first.reason ==
+                          ReviewReason.chatUiSuspectedUnrouted)
+                        TextButton(
+                          onPressed: () => ctrl.switchMode(RedactionMode.chat),
+                          child: const Text('一键开启聊天模式'),
+                        )
+                      else if (unreviewed.first.rect != null)
+                        TextButton(
+                          key: const Key('btn_jump_suspect'),
+                          onPressed: () => _focusSuspect(unreviewed.first),
+                          child: const Text('跳转核对'),
                         ),
-                        decoration: BoxDecoration(
-                          color: AppTokens.cardBg,
-                          borderRadius: BorderRadius.circular(
-                            AppTokens.radiusCard,
+                    ],
+                  ),
+                ),
+
+              // 0-hit gentle status bar
+              if (page != null &&
+                  page.isReady &&
+                  activeMasks.isEmpty &&
+                  unreviewed.isEmpty)
+                Container(
+                  width: double.infinity,
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 14,
+                    vertical: 8,
+                  ),
+                  color: AppTokens.recessedBg,
+                  child: const Text(
+                    '未检测到自动敏感项 · 可直接导出或切换「涂黑画笔」手动补涂',
+                    style: TextStyle(
+                      color: AppTokens.inkSecondary,
+                      fontSize: 12,
+                    ),
+                  ),
+                ),
+
+              // Tool selector bar: Browse/Zoom vs Blackout Brush + Hold-to-Compare
+              Container(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 12,
+                  vertical: 6,
+                ),
+                color: AppTokens.shellBg,
+                child: Row(
+                  children: <Widget>[
+                    Expanded(
+                      child: SegmentedButton<CanvasTool>(
+                        key: const Key('seg_canvas_tool'),
+                        segments: const <ButtonSegment<CanvasTool>>[
+                          ButtonSegment<CanvasTool>(
+                            value: CanvasTool.browse,
+                            icon: Icon(Icons.pan_tool_alt_outlined, size: 16),
+                            label: Text('浏览/缩放'),
                           ),
-                          border: Border.all(color: AppTokens.borderSubtle),
-                          boxShadow: const <BoxShadow>[
-                            BoxShadow(
-                              color: Color(0x1F000000),
-                              blurRadius: 12,
-                              offset: Offset(0, 4),
-                            ),
-                          ],
-                        ),
-                        child: Row(
-                          children: <Widget>[
-                            Container(
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 8,
-                                vertical: 4,
-                              ),
-                              decoration: BoxDecoration(
-                                color: AppTokens.recessedBg,
-                                borderRadius: BorderRadius.circular(6),
-                              ),
-                              child: Text(
-                                selectedMask.source.labelZh,
-                                style: const TextStyle(
-                                  fontSize: 12,
-                                  fontWeight: FontWeight.w600,
-                                ),
-                              ),
-                            ),
-                            const Spacer(),
-                            if (selectedMask.source.isTextBased &&
-                                (selectedMask.matchedText?.isNotEmpty ?? false))
-                              TextButton(
-                                key: const Key('btn_add_allowlist'),
-                                onPressed: () async {
-                                  final String id = selectedMask.id;
-                                  setState(() => _selectedMaskId = null);
-                                  await ctrl.addMaskTextToAllowlist(id);
-                                  _showToast('已加入白名单并刷新遮罩');
-                                },
-                                child: const Text('加入白名单'),
-                              ),
-                            FilledButton(
-                              key: const Key('btn_remove_mask'),
-                              style: FilledButton.styleFrom(
-                                backgroundColor: AppTokens.inkPrimary,
-                              ),
-                              onPressed: () {
-                                final String id = selectedMask.id;
-                                setState(() => _selectedMaskId = null);
-                                ctrl.removeMask(id);
-                              },
-                              child: const Text('移除遮罩'),
-                            ),
-                          ],
-                        ),
+                          ButtonSegment<CanvasTool>(
+                            value: CanvasTool.brush,
+                            icon: Icon(Icons.brush_outlined, size: 16),
+                            label: Text('涂黑画笔'),
+                          ),
+                        ],
+                        selected: <CanvasTool>{_tool},
+                        onSelectionChanged: (Set<CanvasTool> next) {
+                          setState(() {
+                            _tool = next.first;
+                            if (_tool == CanvasTool.brush) {
+                              _selectedMaskId = null;
+                            }
+                          });
+                        },
                       ),
                     ),
-
-                  if (_statusToast != null)
-                    Positioned(
-                      top: 12,
-                      left: 20,
-                      right: 20,
+                    const SizedBox(width: 8),
+                    GestureDetector(
+                      onTapDown: (_) => setState(() => _hideForCompare = true),
+                      onTapUp: (_) => setState(() => _hideForCompare = false),
+                      onTapCancel: () =>
+                          setState(() => _hideForCompare = false),
                       child: Container(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 14,
-                          vertical: 10,
+                        constraints: const BoxConstraints(
+                          minHeight: 40,
+                          minWidth: 80,
                         ),
+                        padding: const EdgeInsets.symmetric(horizontal: 10),
                         decoration: BoxDecoration(
-                          color: AppTokens.inkPrimary,
+                          color: _hideForCompare
+                              ? AppTokens.inkPrimary
+                              : AppTokens.recessedBg,
                           borderRadius: BorderRadius.circular(
                             AppTokens.radiusCapsule,
                           ),
                         ),
+                        alignment: Alignment.center,
                         child: Text(
-                          _statusToast!,
-                          textAlign: TextAlign.center,
-                          style: const TextStyle(
-                            color: Colors.white,
-                            fontSize: 13,
+                          '按住对比',
+                          style: TextStyle(
+                            color: _hideForCompare
+                                ? Colors.white
+                                : AppTokens.inkPrimary,
+                            fontSize: 12,
+                            fontWeight: FontWeight.w600,
                           ),
                         ),
                       ),
                     ),
-                ],
-              ),
-            ),
-
-            // Pre-export unreviewed risk confirmation strip
-            if (_confirmingRiskExport)
-              Container(
-                width: double.infinity,
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 14,
-                  vertical: 10,
-                ),
-                color: AppTokens.riskAmberTint,
-                child: Row(
-                  children: <Widget>[
-                    const Expanded(
-                      child: Text(
-                        '当前页仍有未核对的高风险区域，确认继续导出？',
-                        style: TextStyle(
-                          color: AppTokens.riskAmber,
-                          fontSize: 12,
-                          fontWeight: FontWeight.w600,
-                        ),
-                      ),
-                    ),
-                    TextButton(
-                      onPressed: () =>
-                          setState(() => _confirmingRiskExport = false),
-                      child: const Text('返回核对'),
-                    ),
-                    FilledButton(
-                      key: const Key('btn_confirm_risk_export'),
-                      onPressed: () =>
-                          _triggerExport(_pendingExportAction ?? 'share'),
-                      child: const Text('继续导出'),
-                    ),
                   ],
                 ),
               ),
 
-            // Multi-page / Multi-document batch queue panel (P0-4)
-            if (ctrl.documents.length > 1 ||
-                (doc != null && doc.pages.length > 1))
+              // Category quick-toggle bar (P0-2)
+              if (autoSourceCounts.isNotEmpty)
+                Container(
+                  width: double.infinity,
+                  padding: const EdgeInsets.fromLTRB(12, 0, 12, 6),
+                  color: AppTokens.shellBg,
+                  child: SingleChildScrollView(
+                    scrollDirection: Axis.horizontal,
+                    child: Row(
+                      children: autoSourceCounts.entries.map((
+                        MapEntry<MaskSource, int> entry,
+                      ) {
+                        final bool enabled = ctrl.isSourceEnabled(entry.key);
+                        return Padding(
+                          padding: const EdgeInsets.only(right: 6),
+                          child: FilterChip(
+                            key: Key('chip_cat_${entry.key.name}'),
+                            selected: enabled,
+                            showCheckmark: false,
+                            visualDensity: VisualDensity.compact,
+                            selectedColor: AppTokens.inkPrimary,
+                            backgroundColor: AppTokens.recessedBg,
+                            side: BorderSide.none,
+                            label: Text(
+                              '${entry.key.labelZh} ${entry.value}',
+                              style: TextStyle(
+                                color: enabled
+                                    ? Colors.white
+                                    : AppTokens.inkMuted,
+                                fontSize: 11,
+                                fontWeight: FontWeight.w600,
+                                decoration: enabled
+                                    ? TextDecoration.none
+                                    : TextDecoration.lineThrough,
+                              ),
+                            ),
+                            onSelected: (_) {
+                              setState(() => _selectedMaskId = null);
+                              ctrl.toggleSourceEnabled(entry.key);
+                            },
+                          ),
+                        );
+                      }).toList(),
+                    ),
+                  ),
+                ),
+
+              // Main virtualized canvas + floating popover
+              Expanded(
+                child: Stack(
+                  children: <Widget>[
+                    VirtualizedMaskCanvas(
+                      pageWidth: page?.width ?? 1000,
+                      pageHeight: page?.height ?? 1400,
+                      masks: activeMasks,
+                      suspects: page?.suspects ?? const <SuspectRegion>[],
+                      tool: _tool,
+                      selectedMaskId: _selectedMaskId,
+                      hideMasksForCompare: _hideForCompare,
+                      previewImageBytes: previewKey != null
+                          ? _previewCache[previewKey]
+                          : null,
+                      transformationController: _transformController,
+                      onSelectMask: (String? id) => setState(() {
+                        _selectedMaskId = id;
+                        if (id != null) _selectedSuspect = null;
+                      }),
+                      onSelectSuspect: (SuspectRegion? s) =>
+                          setState(() => _selectedSuspect = s),
+                      onAddManualMask: ctrl.addManualMask,
+                    ),
+
+                    // Progressive detection indicator for single & multi-file/multi-page sessions
+                    if (ctrl.isDetecting)
+                      Positioned(
+                        top: 10,
+                        left: 12,
+                        right: 12,
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 12,
+                            vertical: 8,
+                          ),
+                          decoration: BoxDecoration(
+                            color: AppTokens.inkPrimary.withValues(alpha: 0.92),
+                            borderRadius: BorderRadius.circular(
+                              AppTokens.radiusCard,
+                            ),
+                          ),
+                          child: Column(
+                            mainAxisSize: MainAxisSize.min,
+                            children: <Widget>[
+                              Row(
+                                children: <Widget>[
+                                  const SizedBox(
+                                    width: 14,
+                                    height: 14,
+                                    child: CircularProgressIndicator(
+                                      strokeWidth: 2,
+                                      color: Colors.white,
+                                    ),
+                                  ),
+                                  const SizedBox(width: 8),
+                                  Expanded(
+                                    child: Text(
+                                      ctrl.detectTotalPages > 1
+                                          ? '正在识别 ${ctrl.detectCompletedPages} / ${ctrl.detectTotalPages} 页…'
+                                          : '正在本地识别敏感项…',
+                                      style: const TextStyle(
+                                        color: Colors.white,
+                                        fontSize: 12,
+                                        fontWeight: FontWeight.w600,
+                                      ),
+                                    ),
+                                  ),
+                                  TextButton(
+                                    onPressed: ctrl.cancelDetection,
+                                    child: const Text(
+                                      '取消',
+                                      style: TextStyle(color: Colors.white),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                              if (ctrl.detectTotalPages > 1) ...<Widget>[
+                                const SizedBox(height: 6),
+                                ClipRRect(
+                                  borderRadius: BorderRadius.circular(2),
+                                  child: LinearProgressIndicator(
+                                    minHeight: 3,
+                                    value:
+                                        ctrl.detectCompletedPages /
+                                        ctrl.detectTotalPages,
+                                    backgroundColor: Colors.white24,
+                                    valueColor:
+                                        const AlwaysStoppedAnimation<Color>(
+                                          Colors.white,
+                                        ),
+                                  ),
+                                ),
+                              ],
+                            ],
+                          ),
+                        ),
+                      ),
+
+                    // Selected suspect action popover (P1-2)
+                    if (_selectedSuspect != null && !_selectedSuspect!.reviewed)
+                      Positioned(
+                        bottom: 14,
+                        left: 16,
+                        right: 16,
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 12,
+                            vertical: 8,
+                          ),
+                          decoration: BoxDecoration(
+                            color: AppTokens.riskAmberTint,
+                            borderRadius: BorderRadius.circular(
+                              AppTokens.radiusCard,
+                            ),
+                            border: Border.all(
+                              color: AppTokens.riskAmberBorder,
+                            ),
+                          ),
+                          child: Row(
+                            children: <Widget>[
+                              const Icon(
+                                Icons.warning_amber_rounded,
+                                color: AppTokens.riskAmber,
+                                size: 18,
+                              ),
+                              const SizedBox(width: 6),
+                              Expanded(
+                                child: Text(
+                                  _selectedSuspect!.reason.titleZh,
+                                  style: const TextStyle(
+                                    color: AppTokens.riskAmber,
+                                    fontSize: 12,
+                                    fontWeight: FontWeight.w600,
+                                  ),
+                                ),
+                              ),
+                              TextButton(
+                                key: const Key('btn_ignore_suspect'),
+                                onPressed: () {
+                                  final String id = _selectedSuspect!.id;
+                                  setState(() => _selectedSuspect = null);
+                                  ctrl.markSuspectReviewed(id);
+                                },
+                                child: const Text('忽略'),
+                              ),
+                              FilledButton(
+                                key: const Key('btn_mask_suspect'),
+                                style: FilledButton.styleFrom(
+                                  backgroundColor: AppTokens.inkPrimary,
+                                ),
+                                onPressed: () {
+                                  final SuspectRegion s = _selectedSuspect!;
+                                  setState(() => _selectedSuspect = null);
+                                  ctrl.convertSuspectToMask(s);
+                                },
+                                child: const Text('一键涂黑'),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+
+                    // Selected mask secondary-confirmation popover
+                    if (selectedMask != null)
+                      Positioned(
+                        bottom: 14,
+                        left: 16,
+                        right: 16,
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 12,
+                            vertical: 8,
+                          ),
+                          decoration: BoxDecoration(
+                            color: AppTokens.cardBg,
+                            borderRadius: BorderRadius.circular(
+                              AppTokens.radiusCard,
+                            ),
+                            border: Border.all(color: AppTokens.borderSubtle),
+                            boxShadow: const <BoxShadow>[
+                              BoxShadow(
+                                color: Color(0x1F000000),
+                                blurRadius: 12,
+                                offset: Offset(0, 4),
+                              ),
+                            ],
+                          ),
+                          child: Row(
+                            children: <Widget>[
+                              Container(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 8,
+                                  vertical: 4,
+                                ),
+                                decoration: BoxDecoration(
+                                  color: AppTokens.recessedBg,
+                                  borderRadius: BorderRadius.circular(6),
+                                ),
+                                child: Text(
+                                  selectedMask.source.labelZh,
+                                  style: const TextStyle(
+                                    fontSize: 12,
+                                    fontWeight: FontWeight.w600,
+                                  ),
+                                ),
+                              ),
+                              const Spacer(),
+                              if (selectedMask.source.isTextBased &&
+                                  (selectedMask.matchedText?.isNotEmpty ??
+                                      false))
+                                TextButton(
+                                  key: const Key('btn_add_allowlist'),
+                                  onPressed: () async {
+                                    final String id = selectedMask.id;
+                                    setState(() => _selectedMaskId = null);
+                                    await ctrl.addMaskTextToAllowlist(id);
+                                    _showToast('已加入白名单并刷新遮罩');
+                                  },
+                                  child: const Text('加入白名单'),
+                                ),
+                              FilledButton(
+                                key: const Key('btn_remove_mask'),
+                                style: FilledButton.styleFrom(
+                                  backgroundColor: AppTokens.inkPrimary,
+                                ),
+                                onPressed: () {
+                                  final String id = selectedMask.id;
+                                  setState(() => _selectedMaskId = null);
+                                  ctrl.removeMask(id);
+                                },
+                                child: const Text('移除遮罩'),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+
+                    if (_statusToast != null)
+                      Positioned(
+                        top: 12,
+                        left: 20,
+                        right: 20,
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 14,
+                            vertical: 10,
+                          ),
+                          decoration: BoxDecoration(
+                            color: AppTokens.inkPrimary,
+                            borderRadius: BorderRadius.circular(
+                              AppTokens.radiusCapsule,
+                            ),
+                          ),
+                          child: Text(
+                            _statusToast!,
+                            textAlign: TextAlign.center,
+                            style: const TextStyle(
+                              color: Colors.white,
+                              fontSize: 13,
+                            ),
+                          ),
+                        ),
+                      ),
+                  ],
+                ),
+              ),
+
+              // Pre-export unreviewed risk confirmation strip
+              if (_confirmingRiskExport)
+                Container(
+                  width: double.infinity,
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 14,
+                    vertical: 10,
+                  ),
+                  color: AppTokens.riskAmberTint,
+                  child: Row(
+                    children: <Widget>[
+                      const Expanded(
+                        child: Text(
+                          '当前页仍有未核对的高风险区域，确认继续导出？',
+                          style: TextStyle(
+                            color: AppTokens.riskAmber,
+                            fontSize: 12,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                      ),
+                      TextButton(
+                        onPressed: () =>
+                            setState(() => _confirmingRiskExport = false),
+                        child: const Text('返回核对'),
+                      ),
+                      FilledButton(
+                        key: const Key('btn_confirm_risk_export'),
+                        onPressed: () =>
+                            _triggerExport(_pendingExportAction ?? 'share'),
+                        child: const Text('继续导出'),
+                      ),
+                    ],
+                  ),
+                ),
+
+              // Multi-page / Multi-document batch queue panel (P0-4)
+              if (ctrl.documents.length > 1 ||
+                  (doc != null && doc.pages.length > 1))
+                Container(
+                  decoration: const BoxDecoration(
+                    color: AppTokens.cardBg,
+                    border: Border(
+                      top: BorderSide(color: AppTokens.borderSubtle),
+                    ),
+                  ),
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: <Widget>[
+                      InkWell(
+                        key: const Key('btn_toggle_queue_panel'),
+                        onTap: () =>
+                            setState(() => _queueExpanded = !_queueExpanded),
+                        child: Padding(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 14,
+                            vertical: 5,
+                          ),
+                          child: Row(
+                            children: <Widget>[
+                              const Icon(
+                                Icons.view_carousel_outlined,
+                                size: 16,
+                                color: AppTokens.inkSecondary,
+                              ),
+                              const SizedBox(width: 6),
+                              Expanded(
+                                child: Text(
+                                  ctrl.excludedPageCount > 0
+                                      ? '批量队列 · 共 ${ctrl.totalPageCount} 页 · 涂黑 ${ctrl.totalActiveMaskCount} 处 · 已跳过 ${ctrl.excludedPageCount} 页'
+                                      : '批量队列 · 共 ${ctrl.totalPageCount} 页 · 涂黑 ${ctrl.totalActiveMaskCount} 处',
+                                  style: const TextStyle(
+                                    color: AppTokens.inkSecondary,
+                                    fontSize: 12,
+                                    fontWeight: FontWeight.w600,
+                                  ),
+                                ),
+                              ),
+                              Icon(
+                                _queueExpanded
+                                    ? Icons.expand_more_rounded
+                                    : Icons.expand_less_rounded,
+                                size: 18,
+                                color: AppTokens.inkMuted,
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+                      if (_queueExpanded)
+                        SizedBox(
+                          height: 86,
+                          child: ListView(
+                            scrollDirection: Axis.horizontal,
+                            padding: const EdgeInsets.fromLTRB(12, 0, 12, 6),
+                            children: _buildThumbnailQueueCards(ctrl),
+                          ),
+                        )
+                      else
+                        SizedBox(
+                          height: 44,
+                          child: ListView(
+                            scrollDirection: Axis.horizontal,
+                            padding: const EdgeInsets.fromLTRB(12, 0, 12, 6),
+                            children: _buildFilmstripChips(ctrl),
+                          ),
+                        ),
+                    ],
+                  ),
+                ),
+
+              // 3-way export action bar
               Container(
+                padding: const EdgeInsets.fromLTRB(14, 10, 14, 12),
                 decoration: const BoxDecoration(
-                  color: AppTokens.cardBg,
+                  color: AppTokens.shellBg,
                   border: Border(
                     top: BorderSide(color: AppTokens.borderSubtle),
                   ),
                 ),
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
+                child: Row(
                   children: <Widget>[
-                    InkWell(
-                      key: const Key('btn_toggle_queue_panel'),
-                      onTap: () =>
-                          setState(() => _queueExpanded = !_queueExpanded),
-                      child: Padding(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 14,
-                          vertical: 5,
-                        ),
-                        child: Row(
-                          children: <Widget>[
-                            const Icon(
-                              Icons.view_carousel_outlined,
-                              size: 16,
-                              color: AppTokens.inkSecondary,
-                            ),
-                            const SizedBox(width: 6),
-                            Expanded(
-                              child: Text(
-                                ctrl.excludedPageCount > 0
-                                    ? '批量队列 · 共 ${ctrl.totalPageCount} 页 · 涂黑 ${ctrl.totalActiveMaskCount} 处 · 已跳过 ${ctrl.excludedPageCount} 页'
-                                    : '批量队列 · 共 ${ctrl.totalPageCount} 页 · 涂黑 ${ctrl.totalActiveMaskCount} 处',
-                                style: const TextStyle(
-                                  color: AppTokens.inkSecondary,
-                                  fontSize: 12,
-                                  fontWeight: FontWeight.w600,
-                                ),
-                              ),
-                            ),
-                            Icon(
-                              _queueExpanded
-                                  ? Icons.expand_more_rounded
-                                  : Icons.expand_less_rounded,
-                              size: 18,
-                              color: AppTokens.inkMuted,
-                            ),
-                          ],
+                    Expanded(
+                      flex: 2,
+                      child: FilledButton.icon(
+                        key: const Key('btn_export_share'),
+                        onPressed: ctrl.state == SessionState.committing
+                            ? null
+                            : () => _triggerExport('share'),
+                        icon: const Icon(Icons.ios_share_rounded, size: 18),
+                        label: Text(
+                          ctrl.validDocuments.length > 1
+                              ? '分享 (${ctrl.validDocuments.length})'
+                              : '分享',
                         ),
                       ),
                     ),
-                    if (_queueExpanded)
-                      SizedBox(
-                        height: 86,
-                        child: ListView(
-                          scrollDirection: Axis.horizontal,
-                          padding: const EdgeInsets.fromLTRB(12, 0, 12, 6),
-                          children: _buildThumbnailQueueCards(ctrl),
-                        ),
-                      )
-                    else
-                      SizedBox(
-                        height: 44,
-                        child: ListView(
-                          scrollDirection: Axis.horizontal,
-                          padding: const EdgeInsets.fromLTRB(12, 0, 12, 6),
-                          children: _buildFilmstripChips(ctrl),
+                    if (ctrl.isActiveDocumentImage) ...<Widget>[
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: OutlinedButton(
+                          key: const Key('btn_export_copy'),
+                          onPressed: ctrl.state == SessionState.committing
+                              ? null
+                              : () => _triggerExport('copy'),
+                          child: const Text('复制', maxLines: 1),
                         ),
                       ),
-                  ],
-                ),
-              ),
-
-            // 3-way export action bar
-            Container(
-              padding: const EdgeInsets.fromLTRB(14, 10, 14, 12),
-              decoration: const BoxDecoration(
-                color: AppTokens.shellBg,
-                border: Border(top: BorderSide(color: AppTokens.borderSubtle)),
-              ),
-              child: Row(
-                children: <Widget>[
-                  Expanded(
-                    flex: 2,
-                    child: FilledButton.icon(
-                      key: const Key('btn_export_share'),
-                      onPressed: ctrl.state == SessionState.committing
-                          ? null
-                          : () => _triggerExport('share'),
-                      icon: const Icon(Icons.ios_share_rounded, size: 18),
-                      label: Text(
-                        ctrl.validDocuments.length > 1
-                            ? '分享 (${ctrl.validDocuments.length})'
-                            : '分享',
-                      ),
-                    ),
-                  ),
-                  if (ctrl.isActiveDocumentImage) ...<Widget>[
+                    ],
                     const SizedBox(width: 8),
                     Expanded(
                       child: OutlinedButton(
-                        key: const Key('btn_export_copy'),
+                        key: const Key('btn_export_save'),
                         onPressed: ctrl.state == SessionState.committing
                             ? null
-                            : () => _triggerExport('copy'),
-                        child: const Text('复制', maxLines: 1),
+                            : () => _triggerExport('save'),
+                        child: const Text('保存'),
                       ),
                     ),
                   ],
-                  const SizedBox(width: 8),
-                  Expanded(
-                    child: OutlinedButton(
-                      key: const Key('btn_export_save'),
-                      onPressed: ctrl.state == SessionState.committing
-                          ? null
-                          : () => _triggerExport('save'),
-                      child: const Text('保存'),
-                    ),
-                  ),
-                ],
+                ),
               ),
-            ),
-          ],
+            ],
+          ),
         ),
       ),
     );

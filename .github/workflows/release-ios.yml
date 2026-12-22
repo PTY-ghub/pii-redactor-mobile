@@ -129,12 +129,12 @@ jobs:
           cp -R build/ios/iphoneos/Runner.app build/ios/ipa/Payload/
           (
             cd build/ios/ipa
-            ditto -c -k --sequesterRsrc Payload pii-redactor-ios-arm64-unsigned.ipa
+            ditto -c -k --sequesterRsrc --keepParent Payload pii-redactor-ios-arm64-unsigned.ipa
           )
           if [ -d build/ios/iphoneos/Runner.app.dSYM ]; then
             (
               cd build/ios/iphoneos
-              ditto -c -k --sequesterRsrc Runner.app.dSYM ../ipa/Runner.app.dSYM.zip
+              ditto -c -k --sequesterRsrc --keepParent Runner.app.dSYM ../ipa/Runner.app.dSYM.zip
             )
           fi
           (
