@@ -28,6 +28,18 @@ class FormAnchorDetector {
     caseSensitive: false,
   );
   static final RegExp _cjkCharRe = RegExp(r'[\u4e00-\u9fff]');
+  static final RegExp _enLeadingPrefixRe = RegExp(r'^(?:\*+|\d+[.)]\s*)');
+  static final RegExp _multiSpaceRe = RegExp(r'\s+');
+
+  static final Set<String> _enStrongSet = PolicyConstants.englishStrongAnchors
+      .toSet();
+  static final Set<String> _enWideSet = PolicyConstants.englishWideAnchors
+      .toSet();
+  static final Set<String> _enBlocklistSet = PolicyConstants
+      .englishAnchorBlocklist
+      .toSet();
+  static final Set<String> _enStopSet = PolicyConstants.englishStopHeaders
+      .toSet();
 
   FormAnchorResult detect({
     required List<OcrTextToken> tokens,
@@ -58,8 +70,9 @@ class FormAnchorDetector {
       final _AnchorMatch? match = _matchAnchor(text, sortedAnchors);
       if (match == null) continue;
 
-      final bool isStrong = strongSet.contains(match.anchor);
-      final bool isWide = wideSet.contains(match.anchor);
+      final bool isStrong =
+          match.isEnglishStrong || strongSet.contains(match.anchor);
+      final bool isWide = match.isEnglishWide || wideSet.contains(match.anchor);
 
       // Left CJK context gate: reject embedded narrative words (e.g., "关于姓名登记的说明").
       if (match.prefix.length >= 2 && _cjkCharRe.hasMatch(match.prefix)) {
@@ -167,6 +180,13 @@ class FormAnchorDetector {
     );
   }
 
+  static String _normalizeEnglishHead(String rawHead) {
+    String s = rawHead.trim();
+    s = s.replaceFirst(_enLeadingPrefixRe, '').trim();
+    s = s.replaceAll(_multiSpaceRe, ' ').toLowerCase();
+    return s;
+  }
+
   static _AnchorMatch? _matchAnchor(String text, List<String> sortedAnchors) {
     final int colonIdx = _firstColonIndex(text);
     final String head = (colonIdx >= 0 ? text.substring(0, colonIdx) : text)
@@ -174,6 +194,26 @@ class FormAnchorDetector {
     final String tail = (colonIdx >= 0 && colonIdx + 1 < text.length)
         ? text.substring(colonIdx + 1).trim()
         : '';
+
+    // English branch: exact whole-phrase match only (no endsWith) after blocklist filter.
+    final String enHead = _normalizeEnglishHead(head);
+    if (enHead.isNotEmpty) {
+      if (_enBlocklistSet.contains(enHead)) {
+        return null;
+      }
+      final bool enStrong = _enStrongSet.contains(enHead);
+      final bool enWide = _enWideSet.contains(enHead);
+      if (enStrong || enWide) {
+        return _AnchorMatch(
+          anchor: enHead,
+          prefix: '',
+          colonIndex: colonIdx,
+          inlineValue: tail,
+          isEnglishStrong: enStrong,
+          isEnglishWide: enWide,
+        );
+      }
+    }
 
     for (final String anchor in sortedAnchors) {
       if (head == anchor) {
@@ -213,6 +253,10 @@ class FormAnchorDetector {
     for (final String stop in PolicyConstants.stopHeaders) {
       if (head == stop || head.startsWith(stop)) return true;
     }
+    final String enHead = _normalizeEnglishHead(head);
+    if (enHead.isNotEmpty && _enStopSet.contains(enHead)) {
+      return true;
+    }
     return false;
   }
 }
@@ -223,10 +267,14 @@ class _AnchorMatch {
     required this.prefix,
     required this.colonIndex,
     required this.inlineValue,
+    this.isEnglishStrong = false,
+    this.isEnglishWide = false,
   });
 
   final String anchor;
   final String prefix;
   final int colonIndex;
   final String inlineValue;
+  final bool isEnglishStrong;
+  final bool isEnglishWide;
 }

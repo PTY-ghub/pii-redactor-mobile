@@ -45,7 +45,9 @@ class ChatLayoutDetector {
   );
   static final RegExp _timeMinuteTailRe = RegExp(r'^\d{2}(?:\s|$)');
   static final RegExp _inputBarHintRe = RegExp(r'(?:按住|转文字|说话|发送|输入)');
-  static final RegExp _atMentionRe = RegExp(r'@[^\s\u2005]{1,12}');
+  static final RegExp _atMentionRe = RegExp(r'@[^\s\u2005]{1,32}');
+  static final RegExp _emailLocalCharRe = RegExp(r'[A-Za-z0-9._%+-]');
+  static const String _atTrailingPunct = ',.;:!?)]}，。；：！？】）';
   static final RegExp _quotePrefixRe = RegExp(r'^([^\s:：]{1,15})[:：]');
   static final RegExp _forwardTitleRe = RegExp(r'(?:聊天记录|的聊天记录)$');
   static const Set<String> _urlSchemes = <String>{
@@ -249,13 +251,23 @@ class ChatLayoutDetector {
 
       final double charW = tok.width / math.max(1, tok.text.length);
 
-      // 4a. @mention inside bubbles
+      // 4a. @mention inside bubbles (up to 32 chars, excluding email '@' and stripping trailing punctuation)
       for (final RegExpMatch m in _atMentionRe.allMatches(tok.text)) {
+        if (m.start > 0 && _emailLocalCharRe.hasMatch(tok.text[m.start - 1])) {
+          continue;
+        }
+        int end = m.end;
+        while (end > m.start + 1 &&
+            _atTrailingPunct.contains(tok.text[end - 1])) {
+          end--;
+        }
+        if (end <= m.start + 1) continue;
+        final String handleText = tok.text.substring(m.start, end);
         final ({double x0, double x1}) span = _sliceTokenX(
           tok,
           charW,
           m.start,
-          m.end,
+          end,
         );
         boxes.add(
           RawDetectionBox(
@@ -265,7 +277,7 @@ class ChatLayoutDetector {
             y1: tok.y1,
             source: MaskSource.chatUi,
             category: 'chat_mention',
-            matchedText: m.group(0),
+            matchedText: handleText,
           ),
         );
       }
@@ -487,7 +499,11 @@ class ChatLayoutDetector {
       final String trimmed = tok.text.trim();
       if (trimmed.isEmpty) continue;
       if (_isTimestampToken(trimmed)) {
-        if (tok.y0 >= 0.08 * w && (firstTsY == null || tok.y0 < firstTsY)) {
+        final double tsCx = 0.5 * (tok.x0 + tok.x1);
+        if (tok.y0 >= 0.08 * w &&
+            tsCx >= 0.25 * w &&
+            tsCx <= 0.75 * w &&
+            (firstTsY == null || tok.y0 < firstTsY)) {
           firstTsY = tok.y0;
         }
         continue;

@@ -59,6 +59,13 @@ class RegexDetector {
   static final RegExp _usccRe = RegExp(
     r'[0-9A-HJ-NPQRTUWXY]{2}\d{6}[0-9A-HJ-NPQRTUWXY]{10}',
   );
+  static final RegExp _e164PhoneRe = RegExp(
+    r'\+(?:[1-9]\d{0,2}(?:[\s\-\.\(\)]+\d+){1,6}|[1-9]\d{9,14})',
+  );
+  static final RegExp _isoDateSubstrRe = RegExp(
+    r'\b(?:19|20)\d{2}-\d{1,2}-\d{1,2}\b',
+  );
+  static final RegExp _multiDotVersionRe = RegExp(r'^\+\d+(?:\.\d+){2,}$');
   static final RegExp _contextValRe = RegExp(r'[A-Za-z0-9_-]{6,24}');
 
   List<RawDetectionBox> detect(List<OcrTextToken> tokens) {
@@ -131,7 +138,17 @@ class RegexDetector {
         out: results,
       );
 
-      // 7. Contextual label PII right of sensitive ID keywords
+      // 7. E.164 international phone numbers (raw ONLY, never compact)
+      _scanRaw(
+        line: line,
+        regex: _e164PhoneRe,
+        category: 'e164_phone',
+        boundaryCheck: _isE164Boundary,
+        validator: _e164PhoneValidator,
+        out: results,
+      );
+
+      // 8. Contextual label PII right of sensitive ID keywords
       _scanContextualLabels(line, results);
     }
 
@@ -265,6 +282,31 @@ class RegexDetector {
     if (start > 0 && _isAsciiAlnum(text.codeUnitAt(start - 1))) return false;
     if (end < text.length && _isAsciiAlnum(text.codeUnitAt(end))) return false;
     return true;
+  }
+
+  /// E.164 boundary: left side only rejects preceding digit or '+' (allows OCR
+  /// adhesion like `Tel+1 415-555-0199`); right side keeps non-alnum boundary.
+  static bool _isE164Boundary(String text, int start, int end) {
+    if (start > 0) {
+      final int prev = text.codeUnitAt(start - 1);
+      if (_isAsciiDigit(prev) || prev == 0x2B /* '+' */ ) return false;
+    }
+    if (end < text.length && _isAsciiAlnum(text.codeUnitAt(end))) return false;
+    return true;
+  }
+
+  static bool _e164PhoneValidator(String value) {
+    if (_isoDateSubstrRe.hasMatch(value)) return false;
+    if (_multiDotVersionRe.hasMatch(value)) return false;
+    int digitCount = 0;
+    for (int i = 0; i < value.length; i++) {
+      if (_isAsciiDigit(value.codeUnitAt(i))) digitCount++;
+    }
+    final bool hasSeparators = digitCount < value.length - 1;
+    if (hasSeparators) {
+      return digitCount >= 8 && digitCount <= 15;
+    }
+    return digitCount >= 10 && digitCount <= 15;
   }
 
   static bool _isAsciiDigit(int cu) => cu >= 0x30 && cu <= 0x39;

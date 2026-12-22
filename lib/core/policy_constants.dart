@@ -43,9 +43,12 @@ class PolicyConstants {
   static const int exportCacheMaxBytes = 100 * 1024 * 1024; // 100 MB
   static const int exportGraceMinutes = 5;
 
-  // Vault Min Lengths
+  // Vault Min Lengths & Cross-Platform .piivault Backup / Signing Thresholds
   static const int customWordMinLen = 2;
   static const int allowlistMinLen = 1;
+  static const int vaultBackupMinPassphraseLen = 8;
+  static const int vaultBackupMaxBytes = 2 * 1024 * 1024;
+  static const int provisioningWarnDaysThreshold = 2;
 
   // Chat Layout Ratios (aligned with desktop chat_ui_detector.py)
   static const double chatTopBarStartRatio = 0.06;
@@ -68,6 +71,7 @@ class PolicyConstants {
     1170,
     1179,
     1200,
+    1206,
     1220,
     1242,
     1260,
@@ -170,8 +174,101 @@ class PolicyConstants {
     '血压',
     '金额',
     '合计',
-    '日期',
     '编号',
+  ];
+
+  // Closed English form anchor & stop-header wordlists (lowercase, exact phrase match).
+  static const List<String> englishStrongAnchors = <String>[
+    'full name',
+    'legal name',
+    'patient name',
+    'phone number',
+    'mobile number',
+    'passport no',
+    'passport number',
+    'id number',
+    'ssn',
+    'social security number',
+    'tax id',
+    'date of birth',
+    'dob',
+    'account number',
+    'iban',
+    'routing number',
+    'email address',
+  ];
+
+  static const List<String> englishWideAnchors = <String>[
+    'home address',
+    'mailing address',
+    'billing address',
+    'shipping address',
+    'street address',
+    'residential address',
+  ];
+
+  static const List<String> englishAnchorBlocklist = <String>[
+    'username',
+    'user name',
+    'screen name',
+    'display name',
+    'file name',
+    'filename',
+    'host name',
+    'hostname',
+    'domain name',
+    'app name',
+    'device name',
+    'model name',
+    'company name',
+    'product name',
+    'ip address',
+    'mac address',
+    'web address',
+    'url address',
+    'contract address',
+    'wallet address',
+    'order id',
+    'transaction id',
+    'apple id',
+    'bundle id',
+    'message id',
+    'session id',
+    'request id',
+    'tracking number',
+    'order number',
+    'version number',
+    'serial number',
+    'build number',
+    'port number',
+    'page number',
+  ];
+
+  static const List<String> englishStopHeaders = <String>[
+    'gender',
+    'sex',
+    'age',
+    'date',
+    'time',
+    'status',
+    'amount',
+    'total',
+    'subtotal',
+    'currency',
+    'type',
+    'category',
+    'quantity',
+    'qty',
+    'price',
+    'balance',
+    'country',
+    'state',
+    'city',
+    'zip',
+    'postal code',
+    'notes',
+    'remark',
+    'description',
   ];
 
   /// Contextual label keywords for regex_detector contextual PII.
