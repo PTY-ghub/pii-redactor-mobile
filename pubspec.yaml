@@ -1,7 +1,7 @@
 name: pii_redactor_mobile
 description: "Offline on-device PII redaction mobile app (MPL-2.0)."
 publish_to: 'none'
-version: 0.3.7+10
+version: 0.4.0+11
 
 environment:
   sdk: ">=3.14.0 <4.0.0"
@@ -20,6 +20,5 @@ dev_dependencies:
 flutter:
   uses-material-design: true
   assets:
-    - assets/icon/app_icon.png
     - LICENSE
     - THIRD_PARTY_LICENSES.txt

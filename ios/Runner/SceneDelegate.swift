@@ -93,17 +93,35 @@ final class SceneDelegate: FlutterSceneDelegate {
     let cover = UIWindow(windowScene: windowScene)
     cover.windowLevel = .statusBar + 1
     let vc = UIViewController()
-    // Warm Mineral #F6F4EF privacy cover with zero content leakage.
-    vc.view.backgroundColor = UIColor(red: 246.0 / 255.0, green: 244.0 / 255.0, blue: 239.0 / 255.0, alpha: 1.0)
+    // Clear Liquid Glass #F6FAFF privacy cover with zero content leakage.
+    vc.view.backgroundColor = UIColor(red: 246.0 / 255.0, green: 250.0 / 255.0, blue: 255.0 / 255.0, alpha: 1.0)
+    let stack = UIStackView()
+    stack.axis = .vertical
+    stack.alignment = .center
+    stack.spacing = 12
+    stack.translatesAutoresizingMaskIntoConstraints = false
+
+    if let logoImg = UIImage(named: "LaunchLogo") {
+      let logoView = UIImageView(image: logoImg)
+      logoView.contentMode = .scaleAspectFit
+      logoView.translatesAutoresizingMaskIntoConstraints = false
+      NSLayoutConstraint.activate([
+        logoView.widthAnchor.constraint(equalToConstant: 72),
+        logoView.heightAnchor.constraint(equalToConstant: 72),
+      ])
+      stack.addArrangedSubview(logoView)
+    }
+
     let label = UILabel()
     label.text = "PII Redactor"
-    label.font = UIFont.systemFont(ofSize: 18, weight: .semibold)
-    label.textColor = UIColor(red: 28.0 / 255.0, green: 27.0 / 255.0, blue: 24.0 / 255.0, alpha: 0.7)
-    label.translatesAutoresizingMaskIntoConstraints = false
-    vc.view.addSubview(label)
+    label.font = UIFont.systemFont(ofSize: 18, weight: .bold)
+    label.textColor = UIColor(red: 15.0 / 255.0, green: 23.0 / 255.0, blue: 42.0 / 255.0, alpha: 1.0)
+    stack.addArrangedSubview(label)
+
+    vc.view.addSubview(stack)
     NSLayoutConstraint.activate([
-      label.centerXAnchor.constraint(equalTo: vc.view.centerXAnchor),
-      label.centerYAnchor.constraint(equalTo: vc.view.centerYAnchor),
+      stack.centerXAnchor.constraint(equalTo: vc.view.centerXAnchor),
+      stack.centerYAnchor.constraint(equalTo: vc.view.centerYAnchor),
     ])
     cover.rootViewController = vc
     cover.isHidden = false

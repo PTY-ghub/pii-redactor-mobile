@@ -43,7 +43,8 @@ void main() {
         expect(find.byKey(const Key('btn_capture_paper')), findsNothing);
         expect(find.byKey(const Key('btn_pick_photos')), findsOneWidget);
         expect(find.byKey(const Key('btn_pick_documents')), findsOneWidget);
-        expect(find.text('零联网 · 零相机权限 · 零目录残留'), findsOneWidget);
+        expect(find.text('选择照片、文件或粘贴开始'), findsOneWidget);
+        expect(find.text('零联网 · 零相机权限 · 零目录残留'), findsNothing);
         expect(
           find.byKey(const Key('banner_signing_expiry_warn')),
           findsOneWidget,
@@ -154,7 +155,9 @@ void main() {
         );
         await tester.pumpAndSettle();
 
+        await tester.scrollUntilVisible(find.text('无（已移除）'), 250);
         expect(find.text('无（已移除）'), findsOneWidget);
+        await tester.scrollUntilVisible(find.text('不足 24 小时（今日到期）'), 250);
         expect(find.text('不足 24 小时（今日到期）'), findsOneWidget);
 
         // Scroll to and expand offline diagnostics panel
@@ -164,7 +167,7 @@ void main() {
         await tester.scrollUntilVisible(diagTile, 300);
         await tester.ensureVisible(diagTile);
         await tester.pumpAndSettle();
-        await tester.tap(find.text('离线运行诊断（纯内存 · 零明文）'));
+        await tester.tap(find.text('离线运行诊断'));
         await tester.pumpAndSettle();
 
         expect(find.text('ERR_VISION_INFERENCE_FAILED'), findsOneWidget);

@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import '../../bridge/native_bridge.dart';
+import '../io/atomic_file_writer.dart';
 import '../runtime_paths.dart';
 import '../types.dart';
 
@@ -103,13 +104,7 @@ class RedactionStatsRepository {
   Future<void> _writeAtomic(RedactionStats stats) async {
     try {
       final File file = await _statsFile();
-      await file.parent.create(recursive: true);
-      final File tmp = File('${file.path}.tmp');
-      await tmp.writeAsString(jsonEncode(stats.toJson()), flush: true);
-      if (await file.exists()) {
-        await file.delete();
-      }
-      await tmp.rename(file.path);
+      await writeFileAtomic(file, jsonEncode(stats.toJson()));
     } catch (_) {}
   }
 }

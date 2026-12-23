@@ -206,6 +206,39 @@ class RedactionSessionController extends ChangeNotifier {
     return count;
   }
 
+  int get includedPageCount {
+    int count = 0;
+    for (final DocumentEntry doc in validDocuments) {
+      for (final PageEntry page in doc.pages) {
+        if (!page.excludedFromExport) count++;
+      }
+    }
+    return count;
+  }
+
+  /// Returns whether [page] of [doc] has unreviewed suspects that should block
+  /// export before explicit user confirmation, preserving the camera-photo
+  /// exemption for `headerOrPageLowOcrConf`.
+  bool hasBlockingSuspectsForPage(DocumentEntry doc, PageEntry page) {
+    final bool isCameraPhoto = doc.header?.hasCameraExif ?? false;
+    return page.unreviewedSuspects.any(
+      (SuspectRegion s) =>
+          !(isCameraPhoto && s.reason == ReviewReason.headerOrPageLowOcrConf),
+    );
+  }
+
+  /// Scans all valid documents' included pages (not just `activePage`) for
+  /// blocking unreviewed suspects.
+  bool get hasAnyUnreviewedIncludedSuspects {
+    for (final DocumentEntry doc in validDocuments) {
+      for (final PageEntry page in doc.pages) {
+        if (page.excludedFromExport) continue;
+        if (hasBlockingSuspectsForPage(doc, page)) return true;
+      }
+    }
+    return false;
+  }
+
   int get totalActiveMaskCount {
     int count = 0;
     for (final DocumentEntry doc in validDocuments) {

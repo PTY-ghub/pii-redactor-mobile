@@ -47,8 +47,9 @@ private final class PasteControlHostView: UIView {
     let config = UIPasteControl.Configuration()
     config.displayMode = .iconAndLabel
     config.cornerStyle = .medium
-    config.baseBackgroundColor = UIColor(red: 28.0 / 255.0, green: 27.0 / 255.0, blue: 24.0 / 255.0, alpha: 1.0)
-    config.baseForegroundColor = UIColor(red: 246.0 / 255.0, green: 244.0 / 255.0, blue: 239.0 / 255.0, alpha: 1.0)
+    // Clear Liquid Glass inkPrimary (#0F172A) background with pure white foreground.
+    config.baseBackgroundColor = UIColor(red: 15.0 / 255.0, green: 23.0 / 255.0, blue: 42.0 / 255.0, alpha: 1.0)
+    config.baseForegroundColor = UIColor.white
     self.pasteControl = UIPasteControl(configuration: config)
     super.init(frame: frame)
 

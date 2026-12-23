@@ -628,31 +628,31 @@ final class IosCoreBridgePlugin: NSObject, CoreHostApi, PHPickerViewControllerDe
     if mimeType.hasPrefix("image/") {
       DispatchQueue.main.async {
         SceneDelegate.isSystemAuthDialogInFlight = true
-      }
-      PHPhotoLibrary.requestAuthorization(for: .addOnly) { status in
-        DispatchQueue.main.async {
-          SceneDelegate.isSystemAuthDialogInFlight = false
-        }
-        guard status == .authorized || status == .limited else {
+        PHPhotoLibrary.requestAuthorization(for: .addOnly) { status in
           DispatchQueue.main.async {
-            completion(.failure(IosBridgeError.make("ERR_PHOTO_SAVE_DENIED", "Photo addOnly permission denied")))
+            SceneDelegate.isSystemAuthDialogInFlight = false
           }
-          return
-        }
-        PHPhotoLibrary.shared().performChanges({
-          let req = PHAssetCreationRequest.forAsset()
-          req.addResource(with: .photo, fileURL: url, options: nil)
-        }) { ok, err in
-          DispatchQueue.main.async {
-            if ok {
-              completion(.success(filename))
-            } else {
-              let code = (err as NSError?)?.code
-              completion(.failure(IosBridgeError.make(
-                "ERR_EXPORT_WRITE_FAILED",
-                "Failed to save image to Photos",
-                osStatus: code.map { Int32($0) }
-              )))
+          guard status == .authorized || status == .limited else {
+            DispatchQueue.main.async {
+              completion(.failure(IosBridgeError.make("ERR_PHOTO_SAVE_DENIED", "Photo addOnly permission denied")))
+            }
+            return
+          }
+          PHPhotoLibrary.shared().performChanges({
+            let req = PHAssetCreationRequest.forAsset()
+            req.addResource(with: .photo, fileURL: url, options: nil)
+          }) { ok, err in
+            DispatchQueue.main.async {
+              if ok {
+                completion(.success(filename))
+              } else {
+                let code = (err as NSError?)?.code
+                completion(.failure(IosBridgeError.make(
+                  "ERR_EXPORT_WRITE_FAILED",
+                  "Failed to save image to Photos",
+                  osStatus: code.map { Int32($0) }
+                )))
+              }
             }
           }
         }

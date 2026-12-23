@@ -4,19 +4,20 @@ import '../../core/policy_constants.dart';
 import '../../core/types.dart';
 import '../../core/vault/vault_repository.dart';
 import '../theme.dart';
+import '../widgets/liquid_glass_widgets.dart';
 
 class VaultScreen extends StatefulWidget {
   const VaultScreen({
     super.key,
     required this.vaultRepository,
-    required this.hidePlaintextNotifier,
+    this.hidePlaintextNotifier,
     this.onAuthenticateReveal,
     this.onShareBackup,
     this.onSaveBackup,
   });
 
   final VaultRepository vaultRepository;
-  final ValueNotifier<bool> hidePlaintextNotifier;
+  final ValueNotifier<bool>? hidePlaintextNotifier;
   final Future<bool> Function({required String reason})? onAuthenticateReveal;
   final Future<void> Function(String path)? onShareBackup;
   final Future<void> Function(String path)? onSaveBackup;
@@ -28,8 +29,10 @@ class VaultScreen extends StatefulWidget {
 class _VaultScreenState extends State<VaultScreen> {
   final TextEditingController _inputController = TextEditingController();
   final TextEditingController _searchController = TextEditingController();
+  late final AppLifecycleListener _lifecycleListener;
   int _tabIndex = 0; // 0 = custom_words, 1 = allowlist
   bool _revealWords = false;
+  bool _biometricAuthInProgress = false;
   bool _loading = true;
   bool _decryptFailed = false;
   bool _multiSelectMode = false;
@@ -40,13 +43,19 @@ class _VaultScreenState extends State<VaultScreen> {
   @override
   void initState() {
     super.initState();
-    widget.hidePlaintextNotifier.addListener(_onBackgroundHide);
+    widget.hidePlaintextNotifier?.addListener(_onBackgroundHide);
+    _lifecycleListener = AppLifecycleListener(
+      onInactive: () => _lockVault(clearInputs: !_biometricAuthInProgress),
+      onPause: () => _lockVault(clearInputs: true),
+      onHide: () => _lockVault(clearInputs: true),
+    );
     _loadVault();
   }
 
   @override
   void dispose() {
-    widget.hidePlaintextNotifier.removeListener(_onBackgroundHide);
+    widget.hidePlaintextNotifier?.removeListener(_onBackgroundHide);
+    _lifecycleListener.dispose();
     _inputController.dispose();
     _searchController.dispose();
     super.dispose();
@@ -56,7 +65,12 @@ class _VaultScreenState extends State<VaultScreen> {
     final Future<bool> Function({required String reason})? auth =
         widget.onAuthenticateReveal;
     if (auth == null) return true;
-    return auth(reason: reason);
+    _biometricAuthInProgress = true;
+    try {
+      return await auth(reason: reason);
+    } finally {
+      _biometricAuthInProgress = false;
+    }
   }
 
   Future<void> _toggleRevealWords() async {
@@ -86,9 +100,31 @@ class _VaultScreenState extends State<VaultScreen> {
     }
   }
 
+  void _lockVault({required bool clearInputs}) {
+    if (!mounted) return;
+    final bool needsMask = _revealWords;
+    final bool needsClear =
+        clearInputs &&
+        (_inputController.text.isNotEmpty ||
+            _searchController.text.isNotEmpty ||
+            _searchQuery.isNotEmpty);
+    if (!needsMask && !needsClear) return;
+    if (clearInputs) {
+      _inputController.clear();
+      _searchController.clear();
+      FocusManager.instance.primaryFocus?.unfocus();
+    }
+    setState(() {
+      _revealWords = false;
+      if (clearInputs) {
+        _searchQuery = '';
+      }
+    });
+  }
+
   void _onBackgroundHide() {
-    if (widget.hidePlaintextNotifier.value && _revealWords && mounted) {
-      setState(() => _revealWords = false);
+    if (widget.hidePlaintextNotifier?.value == true) {
+      _lockVault(clearInputs: !_biometricAuthInProgress);
     }
   }
 
@@ -374,11 +410,11 @@ class _VaultScreenState extends State<VaultScreen> {
               .where((w) => w.toLowerCase().contains(queryLower))
               .toList(growable: false);
 
-    return Scaffold(
-      backgroundColor: AppTokens.shellBg,
+    return GlassPageScaffold(
       appBar: AppBar(
+        flexibleSpace: const IosFrostedAppBarBackdrop(),
         title: Text(
-          _multiSelectMode ? '已选 ${_selectedWords.length} 项' : '硬件加密私有词库',
+          _multiSelectMode ? '已选 ${_selectedWords.length} 项' : '加密词库',
         ),
         actions: <Widget>[
           if (_multiSelectMode) ...<Widget>[
@@ -630,12 +666,16 @@ class _VaultScreenState extends State<VaultScreen> {
                                                 }),
                                           ),
                                         Expanded(
-                                          child: Text(
-                                            _maskWord(w),
-                                            style: const TextStyle(
-                                              color: AppTokens.inkPrimary,
-                                              fontSize: 15,
-                                              fontWeight: FontWeight.w500,
+                                          child: Semantics(
+                                            label: '已加密词条',
+                                            excludeSemantics: true,
+                                            child: Text(
+                                              _maskWord(w),
+                                              style: const TextStyle(
+                                                color: AppTokens.inkPrimary,
+                                                fontSize: 15,
+                                                fontWeight: FontWeight.w500,
+                                              ),
                                             ),
                                           ),
                                         ),

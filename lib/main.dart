@@ -1,11 +1,13 @@
 import 'dart:async';
 
 import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'bridge/native_bridge.dart';
 import 'bridge/native_bridge.g.dart';
 import 'core/inference_backend.dart';
+import 'core/preferences/ui_preferences_repository.dart';
 import 'core/session_controller.dart';
 import 'core/types.dart';
 import 'core/vault/vault_repository.dart';
@@ -67,10 +69,11 @@ class PiiRedactorApp extends StatefulWidget {
 class _PiiRedactorAppState extends State<PiiRedactorApp>
     implements NativeIntakeFlutterApi {
   late final VaultRepository _vaultRepo;
+  late final UiPreferencesRepository _uiPrefsRepo;
   late final RedactionSessionController _sessionController;
   late final AppLifecycleListener _lifecycleListener;
-  final ValueNotifier<bool> _hideVaultPlaintext = ValueNotifier<bool>(false);
   final GlobalKey<NavigatorState> _navKey = GlobalKey<NavigatorState>();
+  GlassThemeMode _themeMode = GlassThemeMode.clear;
   ErrorCode? _homeError;
   String? _homeInfo;
   ProvisioningStatusDto? _provisioningStatus;
@@ -81,17 +84,21 @@ class _PiiRedactorAppState extends State<PiiRedactorApp>
   void initState() {
     super.initState();
     _vaultRepo = VaultRepository(widget.bridge);
+    _uiPrefsRepo = UiPreferencesRepository(widget.bridge);
     _sessionController = RedactionSessionController(
       bridge: widget.bridge,
       vaultRepository: _vaultRepo,
       inferenceBackend: widget.inferenceBackend,
     )..addListener(_onSessionStateChanged);
 
+    unawaited(
+      SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge)
+          .catchError((_) {}),
+    );
+    _loadUiPreferences();
+
     _lifecycleListener = AppLifecycleListener(
-      onInactive: () => _hideVaultPlaintext.value = true,
-      onPause: () => _hideVaultPlaintext.value = true,
       onResume: () {
-        _hideVaultPlaintext.value = false;
         widget.bridge
             .sweepExpiredCache(activeSessionId: _sessionController.sessionUuid)
             .then(_sessionController.recordCacheStats)
@@ -123,8 +130,20 @@ class _PiiRedactorAppState extends State<PiiRedactorApp>
     _sessionController.removeListener(_onSessionStateChanged);
     _sessionController.disposeSession(silent: true);
     _sessionController.dispose();
-    _hideVaultPlaintext.dispose();
     super.dispose();
+  }
+
+  Future<void> _loadUiPreferences() async {
+    final GlassThemeMode loaded = await _uiPrefsRepo.load();
+    if (mounted && loaded != _themeMode) {
+      setState(() => _themeMode = loaded);
+    }
+  }
+
+  void _onThemeModeChanged(GlassThemeMode next) {
+    if (next == _themeMode) return;
+    setState(() => _themeMode = next);
+    unawaited(_uiPrefsRepo.save(next));
   }
 
   void _refreshProvisioningStatus() {
@@ -374,11 +393,11 @@ class _PiiRedactorAppState extends State<PiiRedactorApp>
             bridge: widget.bridge,
             sessionController: _sessionController,
             provisioningStatus: _provisioningStatus,
+            onThemeModeChanged: _onThemeModeChanged,
             onOpenVault: () => _navKey.currentState?.push(
               MaterialPageRoute<void>(
                 builder: (_) => VaultScreen(
                   vaultRepository: _vaultRepo,
-                  hidePlaintextNotifier: _hideVaultPlaintext,
                   onAuthenticateReveal:
                       widget.bridge.authenticateForVaultReveal,
                   onShareBackup: (String path) =>
@@ -412,11 +431,19 @@ class _PiiRedactorAppState extends State<PiiRedactorApp>
         _sessionController.state == SessionState.ingesting ||
         _sessionController.state == SessionState.detecting;
 
+    final bool disableAnimations = View.of(context)
+        .platformDispatcher
+        .accessibilityFeatures
+        .disableAnimations;
+
     return MaterialApp(
       navigatorKey: _navKey,
       debugShowCheckedModeBanner: false,
       title: 'PII Redactor',
-      theme: AppTokens.buildTheme(),
+      theme: AppTokens.buildTheme(_themeMode),
+      themeAnimationDuration: disableAnimations
+          ? Duration.zero
+          : AppTokens.themeDuration,
       home: HomeScreen(
         onPickMedia: () => _pickMedia(kind: MediaPickKind.any),
         onPickPhotos: () => _pickMedia(kind: MediaPickKind.photos),

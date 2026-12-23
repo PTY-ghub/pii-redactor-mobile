@@ -268,11 +268,11 @@ final class VaultKeychainBridge {
     }
     DispatchQueue.main.async {
       SceneDelegate.isSystemAuthDialogInFlight = true
-    }
-    ctx.evaluatePolicy(.deviceOwnerAuthentication, localizedReason: reason) { success, _ in
-      DispatchQueue.main.async {
-        SceneDelegate.isSystemAuthDialogInFlight = false
-        completion(success)
+      ctx.evaluatePolicy(.deviceOwnerAuthentication, localizedReason: reason) { success, _ in
+        DispatchQueue.main.async {
+          SceneDelegate.isSystemAuthDialogInFlight = false
+          completion(success)
+        }
       }
     }
   }

@@ -142,6 +142,14 @@ def gate_info_plist(zf: zipfile.ZipFile) -> tuple[bool, list[str]]:
     else:
         lines.append("[OK] UIFileSharingEnabled == false")
 
+    if plist.get("UIStatusBarStyle") != "UIStatusBarStyleDarkContent":
+        ok = False
+        lines.append(
+            f"[FAIL] UIStatusBarStyle must be 'UIStatusBarStyleDarkContent' (got {plist.get('UIStatusBarStyle')!r})"
+        )
+    else:
+        lines.append("[OK] UIStatusBarStyle == UIStatusBarStyleDarkContent")
+
     forbidden_exact = (
         "NSCameraUsageDescription",
         "NSPhotoLibraryUsageDescription",

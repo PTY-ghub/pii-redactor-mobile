@@ -53,12 +53,13 @@ class _VirtualizedMaskCanvasState extends State<VirtualizedMaskCanvas> {
 
   @override
   Widget build(BuildContext context) {
+    final LiquidGlassTheme glass = LiquidGlassTheme.of(context);
     final double aspect = (widget.pageWidth > 0 && widget.pageHeight > 0)
         ? widget.pageWidth / widget.pageHeight
         : 0.72;
 
     return Container(
-      color: AppTokens.canvasBg,
+      color: glass.canvasBg,
       child: LayoutBuilder(
         builder: (BuildContext context, BoxConstraints constraints) {
           final double maxW = constraints.maxWidth;
@@ -103,9 +104,22 @@ class _VirtualizedMaskCanvasState extends State<VirtualizedMaskCanvas> {
               child: Stack(
                 fit: StackFit.expand,
                 children: <Widget>[
-                  // Base preview image or clean paper placeholder
+                  // Base preview image or clean paper placeholder with crisp edge contrast
                   Container(
-                    color: Colors.white,
+                    decoration: BoxDecoration(
+                      color: Colors.white,
+                      border: Border.all(
+                        color: const Color(0x260F172A),
+                        width: 1,
+                      ),
+                      boxShadow: const <BoxShadow>[
+                        BoxShadow(
+                          color: Color(0x1A0F172A),
+                          blurRadius: 12,
+                          offset: Offset(0, 4),
+                        ),
+                      ],
+                    ),
                     child:
                         (widget.previewImageBytes != null &&
                             widget.previewImageBytes!.isNotEmpty)
@@ -227,7 +241,7 @@ class _MaskOverlayPainter extends CustomPainter {
       ..color = AppTokens.riskAmberTint.withValues(alpha: 0.45)
       ..style = PaintingStyle.fill;
     final Paint riskStroke = Paint()
-      ..color = AppTokens.riskAmber
+      ..color = AppTokens.accentAmber
       ..style = PaintingStyle.stroke
       ..strokeWidth = 2.0;
 
@@ -248,7 +262,7 @@ class _MaskOverlayPainter extends CustomPainter {
       ..color = AppTokens.inkPrimary
       ..style = PaintingStyle.fill;
     final Paint selectedStroke = Paint()
-      ..color = AppTokens.terracotta
+      ..color = AppTokens.accentBlue
       ..style = PaintingStyle.stroke
       ..strokeWidth = 2.5;
 
@@ -307,7 +321,7 @@ class _MaskOverlayPainter extends CustomPainter {
     // 3. Active brush draft box
     if (draftRectPx != null) {
       final Paint draftFill = Paint()
-        ..color = AppTokens.terracotta.withValues(alpha: 0.30)
+        ..color = AppTokens.accentBlue.withValues(alpha: 0.28)
         ..style = PaintingStyle.fill;
       canvas.drawRect(draftRectPx!, draftFill);
       canvas.drawRect(draftRectPx!, selectedStroke);

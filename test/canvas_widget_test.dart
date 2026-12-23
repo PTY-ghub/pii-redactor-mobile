@@ -21,7 +21,7 @@ void main() {
           ),
         ),
       );
-      expect(find.textContaining('零联网'), findsOneWidget);
+      expect(find.text('选择文件或拍照开始'), findsOneWidget);
       await tester.tap(find.byKey(const Key('btn_pick_media')));
       expect(picked, isTrue);
     },
